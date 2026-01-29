@@ -635,15 +635,54 @@ export async function registerRoutes(
         { stage: "Won", count: wonCount, value: 0 },
       ];
 
-      // Monthly trend (mock data for now)
-      const monthlyTrend = [
-        { month: "Jan", leads: 12, prospects: 8, won: 3 },
-        { month: "Feb", leads: 15, prospects: 10, won: 4 },
-        { month: "Mar", leads: 18, prospects: 12, won: 5 },
-        { month: "Apr", leads: 14, prospects: 9, won: 4 },
-        { month: "May", leads: 20, prospects: 14, won: 6 },
-        { month: "Jun", leads: totalLeads, prospects: totalProspects, won: wonCount },
-      ];
+      // Monthly trend - calculate from actual data
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const now = new Date();
+      const monthlyData: Map<string, { leads: number; prospects: number; won: number }> = new Map();
+      
+      // Initialize last 6 months
+      for (let i = 5; i >= 0; i--) {
+        const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const key = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+        monthlyData.set(key, { leads: 0, prospects: 0, won: 0 });
+      }
+      
+      // Count leads by month (using createdAt)
+      contacts.filter(c => c.isLead && c.createdAt).forEach(contact => {
+        const date = new Date(contact.createdAt);
+        const key = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+        const data = monthlyData.get(key);
+        if (data) {
+          data.leads++;
+        }
+      });
+      
+      // Count prospects by month (using createdAt)
+      prospects.forEach(prospect => {
+        const date = new Date(prospect.createdAt);
+        const key = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+        const data = monthlyData.get(key);
+        if (data) {
+          data.prospects++;
+        }
+      });
+      
+      // Count won deals by month (using createdAt as close date)
+      deals.forEach(deal => {
+        const date = new Date(deal.createdAt);
+        const key = `${monthNames[date.getMonth()]} ${date.getFullYear()}`;
+        const data = monthlyData.get(key);
+        if (data) {
+          data.won++;
+        }
+      });
+      
+      const monthlyTrend = Array.from(monthlyData.entries()).map(([month, data]) => ({
+        month: month.split(" ")[0], // Just show month name
+        leads: data.leads,
+        prospects: data.prospects,
+        won: data.won,
+      }));
 
       // Summary
       const totalRevenue = deals.reduce((sum, d) => sum + (parseFloat(d.finalValue) || 0), 0);
