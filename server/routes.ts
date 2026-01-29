@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { requireRole } from "./middleware/rbac";
 import {
   insertContactSchema,
   insertProspectSchema,
@@ -14,6 +15,9 @@ import {
   markWonSchema,
 } from "@shared/schema";
 import { z } from "zod";
+import { db } from "./db";
+import { users } from "@shared/models/auth";
+import { eq } from "drizzle-orm";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -704,6 +708,96 @@ export async function registerRoutes(
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch reports" });
+    }
+  });
+
+  // Admin API - User Management
+  app.get("/api/admin/users", isAuthenticated, requireRole("admin"), async (req, res) => {
+    try {
+      const allUsers = await db.select().from(users);
+      res.json(allUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.post("/api/admin/users", isAuthenticated, requireRole("admin"), async (req, res) => {
+    try {
+      const { email, firstName, lastName, role, isActive } = req.body;
+      
+      if (!email || !firstName || !lastName) {
+        return res.status(400).json({ message: "Email, first name, and last name are required" });
+      }
+      
+      // Check if user already exists
+      const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (existing) {
+        return res.status(400).json({ message: "User with this email already exists" });
+      }
+      
+      const [newUser] = await db.insert(users).values({
+        email,
+        firstName,
+        lastName,
+        role: role || "sales_rep",
+        isActive: isActive ?? true,
+      }).returning();
+      
+      res.status(201).json(newUser);
+    } catch (error) {
+      console.error("Error creating user:", error);
+      res.status(500).json({ message: "Failed to create user" });
+    }
+  });
+
+  app.patch("/api/admin/users/:id", isAuthenticated, requireRole("admin"), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { firstName, lastName, role, isActive } = req.body;
+      
+      const [updated] = await db
+        .update(users)
+        .set({
+          firstName,
+          lastName,
+          role,
+          isActive,
+          updatedAt: new Date(),
+        })
+        .where(eq(users.id, id))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // Get current user with role
+  app.get("/api/me", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      if (!userId) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+      
+      const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      if (!user.isActive) {
+        return res.status(403).json({ message: "Account is disabled" });
+      }
+      
+      res.json(user);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch user" });
     }
   });
 

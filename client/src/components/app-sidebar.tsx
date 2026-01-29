@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   LayoutDashboard,
   Users,
@@ -24,8 +25,11 @@ import {
   BarChart3,
   Target,
   LogOut,
+  Shield,
+  UserCog,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { useCurrentUser } from "@/hooks/use-current-user";
 
 const mainNavItems = [
   { title: "Pipeline", url: "/", icon: LayoutDashboard },
@@ -41,9 +45,14 @@ const secondaryNavItems = [
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 
+const adminNavItems = [
+  { title: "User Management", url: "/admin/users", icon: UserCog },
+];
+
 export function AppSidebar() {
   const [location] = useLocation();
   const { user, logout } = useAuth();
+  const { isAdmin, role } = useCurrentUser();
 
   const getInitials = () => {
     if (user?.firstName && user?.lastName) {
@@ -112,6 +121,29 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {isAdmin && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="flex items-center gap-2">
+              <Shield className="w-3 h-3" />
+              Admin
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {adminNavItems.map((item) => (
+                  <SidebarMenuItem key={item.title}>
+                    <SidebarMenuButton asChild isActive={location === item.url}>
+                      <Link href={item.url} data-testid={`nav-${item.title.toLowerCase().replace(/\s+/g, '-')}`}>
+                        <item.icon className="w-4 h-4" />
+                        <span>{item.title}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="p-4">
@@ -121,7 +153,14 @@ export function AppSidebar() {
             <AvatarFallback className="text-xs">{getInitials()}</AvatarFallback>
           </Avatar>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium truncate">{getDisplayName()}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-medium truncate">{getDisplayName()}</p>
+              {role && (
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 h-4">
+                  {role === "admin" ? "Admin" : role === "manager" ? "Manager" : "Sales"}
+                </Badge>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
           </div>
           <Button

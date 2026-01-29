@@ -18,6 +18,7 @@ import Deals from "@/pages/deals";
 import Activities from "@/pages/activities";
 import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
+import AdminUsers from "@/pages/admin-users";
 
 function AuthenticatedRouter() {
   return (
@@ -30,6 +31,7 @@ function AuthenticatedRouter() {
       <Route path="/activities" component={Activities} />
       <Route path="/reports" component={Reports} />
       <Route path="/settings" component={Settings} />
+      <Route path="/admin/users" component={AdminUsers} />
       <Route component={NotFound} />
     </Switch>
   );
