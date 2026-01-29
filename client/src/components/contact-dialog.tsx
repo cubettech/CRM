@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -67,19 +67,37 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: {
-      firstName: contact?.firstName || "",
-      lastName: contact?.lastName || "",
-      email: contact?.email || "",
-      phone: contact?.phone || "",
-      company: contact?.company || "",
-      jobTitle: contact?.jobTitle || "",
-      notes: contact?.notes || "",
-      isLead: contact?.isLead || false,
-      leadSourceId: contact?.leadSourceId || "",
-      leadInterest: contact?.leadInterest || "",
-      leadServiceLine: contact?.leadServiceLine || "",
+      firstName: "",
+      lastName: "",
+      email: "",
+      phone: "",
+      company: "",
+      jobTitle: "",
+      notes: "",
+      isLead: false,
+      leadSourceId: "",
+      leadInterest: "",
+      leadServiceLine: "",
     },
   });
+
+  useEffect(() => {
+    if (open) {
+      form.reset({
+        firstName: contact?.firstName || "",
+        lastName: contact?.lastName || "",
+        email: contact?.email || "",
+        phone: contact?.phone || "",
+        company: contact?.company || "",
+        jobTitle: contact?.jobTitle || "",
+        notes: contact?.notes || "",
+        isLead: contact?.isLead || false,
+        leadSourceId: contact?.leadSourceId || "",
+        leadInterest: contact?.leadInterest || "",
+        leadServiceLine: contact?.leadServiceLine || "",
+      });
+    }
+  }, [open, contact, form]);
 
   const isLead = form.watch("isLead");
 
@@ -134,7 +152,7 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{contact ? "Edit Contact" : "Add New Contact"}</DialogTitle>
         </DialogHeader>
