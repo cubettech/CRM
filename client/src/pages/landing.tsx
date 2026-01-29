@@ -18,7 +18,7 @@ export default function Landing() {
             <div className="flex items-center gap-2">
               <ThemeToggle />
               <Button asChild data-testid="button-login">
-                <a href="/api/login">Sign In</a>
+                <a href="/auth">Sign In</a>
               </Button>
             </div>
           </div>
@@ -43,7 +43,7 @@ export default function Landing() {
                 
                 <div className="flex flex-wrap gap-4">
                   <Button size="lg" asChild data-testid="button-get-started">
-                    <a href="/api/login">Get Started Free</a>
+                    <a href="/auth">Get Started Free</a>
                   </Button>
                   <Button size="lg" variant="outline" data-testid="button-learn-more">
                     Learn More
@@ -172,7 +172,7 @@ export default function Landing() {
               Join thousands of teams using Cubet CRM to close more deals.
             </p>
             <Button size="lg" asChild data-testid="button-cta-signup">
-              <a href="/api/login">Start Free Today</a>
+              <a href="/auth">Start Free Today</a>
             </Button>
           </div>
         </section>

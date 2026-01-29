@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Skeleton } from "@/components/ui/skeleton";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
+import Auth from "@/pages/auth";
 import Pipeline from "@/pages/pipeline";
 import Contacts from "@/pages/contacts";
 import Leads from "@/pages/leads";
@@ -88,6 +89,15 @@ function LoadingScreen() {
   );
 }
 
+function UnauthenticatedRouter() {
+  return (
+    <Switch>
+      <Route path="/auth" component={Auth} />
+      <Route component={Landing} />
+    </Switch>
+  );
+}
+
 function AppContent() {
   const { user, isLoading, isAuthenticated } = useAuth();
 
@@ -96,7 +106,7 @@ function AppContent() {
   }
 
   if (!isAuthenticated) {
-    return <Landing />;
+    return <UnauthenticatedRouter />;
   }
 
   return <AuthenticatedApp />;
