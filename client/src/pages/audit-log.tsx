@@ -20,26 +20,54 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { History, Search, Filter, ArrowRight } from "lucide-react";
+import { History, Search, ArrowRight, X } from "lucide-react";
 import { format } from "date-fns";
 import type { AuditLog } from "@shared/schema";
 
 export default function AuditLogPage() {
   const [entityTypeFilter, setEntityTypeFilter] = useState<string>("all");
+  const [actionFilter, setActionFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+
+  const buildQueryString = () => {
+    const params = new URLSearchParams();
+    if (entityTypeFilter !== "all") params.set("entityType", entityTypeFilter);
+    if (actionFilter !== "all") params.set("action", actionFilter);
+    if (startDate) params.set("startDate", startDate);
+    if (endDate) params.set("endDate", endDate);
+    return params.toString() ? `?${params.toString()}` : "";
+  };
 
   const { data: logs = [], isLoading } = useQuery<AuditLog[]>({
-    queryKey: ["/api/audit-logs"],
+    queryKey: ["/api/audit-logs", entityTypeFilter, actionFilter, startDate, endDate],
+    queryFn: async () => {
+      const response = await fetch(`/api/audit-logs${buildQueryString()}`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch audit logs");
+      return response.json();
+    },
   });
 
+  const clearFilters = () => {
+    setEntityTypeFilter("all");
+    setActionFilter("all");
+    setStartDate("");
+    setEndDate("");
+    setSearchQuery("");
+  };
+
+  const hasActiveFilters = entityTypeFilter !== "all" || actionFilter !== "all" || startDate || endDate;
+
   const filteredLogs = logs.filter((log) => {
-    const matchesType = entityTypeFilter === "all" || log.entityType === entityTypeFilter;
     const matchesSearch =
       searchQuery === "" ||
       log.entityId.toLowerCase().includes(searchQuery.toLowerCase()) ||
       log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (log.field && log.field.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesType && matchesSearch;
+    return matchesSearch;
   });
 
   const getActionBadge = (action: string) => {
@@ -180,21 +208,20 @@ export default function AuditLogPage() {
         <CardHeader>
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <CardTitle className="text-base">Change History</CardTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   placeholder="Search..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9 w-48"
+                  className="pl-9 w-40"
                   data-testid="input-search-audit"
                 />
               </div>
               <Select value={entityTypeFilter} onValueChange={setEntityTypeFilter}>
-                <SelectTrigger className="w-36" data-testid="select-entity-type">
-                  <Filter className="w-4 h-4 mr-2" />
-                  <SelectValue />
+                <SelectTrigger className="w-32" data-testid="select-entity-type">
+                  <SelectValue placeholder="Entity" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Types</SelectItem>
@@ -203,6 +230,46 @@ export default function AuditLogPage() {
                   <SelectItem value="deal">Deals</SelectItem>
                 </SelectContent>
               </Select>
+              <Select value={actionFilter} onValueChange={setActionFilter}>
+                <SelectTrigger className="w-32" data-testid="select-action-type">
+                  <SelectValue placeholder="Action" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Actions</SelectItem>
+                  <SelectItem value="created">Created</SelectItem>
+                  <SelectItem value="updated">Updated</SelectItem>
+                  <SelectItem value="deleted">Deleted</SelectItem>
+                  <SelectItem value="status_changed">Status Changed</SelectItem>
+                  <SelectItem value="converted_to_prospect">Converted</SelectItem>
+                  <SelectItem value="marked_won">Won</SelectItem>
+                  <SelectItem value="marked_lost">Lost</SelectItem>
+                </SelectContent>
+              </Select>
+              <div className="flex items-center gap-1">
+                <Input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-36"
+                  data-testid="input-start-date"
+                  placeholder="Start date"
+                />
+                <span className="text-muted-foreground">to</span>
+                <Input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-36"
+                  data-testid="input-end-date"
+                  placeholder="End date"
+                />
+              </div>
+              {hasActiveFilters && (
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                  <X className="w-4 h-4 mr-1" />
+                  Clear
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>

@@ -76,7 +76,7 @@ export interface IStorage {
 
   // Audit Logs
   createAuditLog(data: InsertAuditLog): Promise<AuditLog>;
-  getAuditLogs(filters?: { entityType?: string; entityId?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]>;
+  getAuditLogs(filters?: { entityType?: string; entityId?: string; action?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]>;
 
   // User Roles
   getUserRole(userId: string): Promise<UserRole | undefined>;
@@ -244,7 +244,7 @@ export class DatabaseStorage implements IStorage {
     return log;
   }
 
-  async getAuditLogs(filters?: { entityType?: string; entityId?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]> {
+  async getAuditLogs(filters?: { entityType?: string; entityId?: string; action?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]> {
     let query = db.select().from(auditLogs);
     const conditions = [];
     
@@ -253,6 +253,9 @@ export class DatabaseStorage implements IStorage {
     }
     if (filters?.entityId) {
       conditions.push(eq(auditLogs.entityId, filters.entityId));
+    }
+    if (filters?.action) {
+      conditions.push(eq(auditLogs.action, filters.action));
     }
     if (filters?.startDate) {
       conditions.push(gte(auditLogs.createdAt, filters.startDate));

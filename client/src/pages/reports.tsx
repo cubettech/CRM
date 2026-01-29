@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -31,8 +33,11 @@ import {
   DollarSign,
   ArrowUpRight,
   ArrowDownRight,
+  Filter,
+  X,
 } from "lucide-react";
 import { useState } from "react";
+import type { LeadSource } from "@shared/schema";
 
 interface ReportData {
   leadsBySource: { name: string; count: number }[];
@@ -55,10 +60,45 @@ const COLORS = ["#3b82f6", "#8b5cf6", "#f59e0b", "#22c55e", "#ef4444", "#06b6d4"
 
 export default function Reports() {
   const [dateRange, setDateRange] = useState("30");
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
+  const [leadSourceFilter, setLeadSourceFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [showFilters, setShowFilters] = useState(false);
+
+  const buildQueryString = () => {
+    const params = new URLSearchParams();
+    if (ownerFilter !== "all") params.set("owner", ownerFilter);
+    if (leadSourceFilter !== "all") params.set("leadSource", leadSourceFilter);
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    return params.toString() ? `?${params.toString()}` : "";
+  };
 
   const { data: reportData, isLoading } = useQuery<ReportData>({
-    queryKey: ["/api/reports"],
+    queryKey: ["/api/reports", ownerFilter, leadSourceFilter, statusFilter],
+    queryFn: async () => {
+      const response = await fetch(`/api/reports${buildQueryString()}`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch reports");
+      return response.json();
+    },
   });
+
+  const { data: leadSources = [] } = useQuery<LeadSource[]>({
+    queryKey: ["/api/lead-sources"],
+  });
+
+  const { data: teamUsers = [] } = useQuery<{ id: string; firstName: string | null; lastName: string | null; email: string }[]>({
+    queryKey: ["/api/team/users"],
+  });
+
+  const activeFiltersCount = [ownerFilter, leadSourceFilter, statusFilter].filter(f => f !== "all").length;
+
+  const clearFilters = () => {
+    setOwnerFilter("all");
+    setLeadSourceFilter("all");
+    setStatusFilter("all");
+  };
 
   if (isLoading) {
     return (
@@ -116,18 +156,97 @@ export default function Reports() {
             Analytics and insights for your sales pipeline
           </p>
         </div>
-        <Select value={dateRange} onValueChange={setDateRange}>
-          <SelectTrigger className="w-40" data-testid="select-date-range">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="7">Last 7 days</SelectItem>
-            <SelectItem value="30">Last 30 days</SelectItem>
-            <SelectItem value="90">Last 90 days</SelectItem>
-            <SelectItem value="365">Last year</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2">
+          <Button
+            variant={showFilters ? "default" : "outline"}
+            onClick={() => setShowFilters(!showFilters)}
+            data-testid="button-toggle-filters"
+          >
+            <Filter className="w-4 h-4 mr-2" />
+            Filters
+            {activeFiltersCount > 0 && (
+              <Badge className="ml-2">{activeFiltersCount}</Badge>
+            )}
+          </Button>
+          <Select value={dateRange} onValueChange={setDateRange}>
+            <SelectTrigger className="w-40" data-testid="select-date-range">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">Last 7 days</SelectItem>
+              <SelectItem value="30">Last 30 days</SelectItem>
+              <SelectItem value="90">Last 90 days</SelectItem>
+              <SelectItem value="365">Last year</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
+
+      {showFilters && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-medium">Filter Reports</h3>
+              {activeFiltersCount > 0 && (
+                <Button variant="ghost" size="sm" onClick={clearFilters}>
+                  <X className="w-4 h-4 mr-1" />
+                  Clear all
+                </Button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Owner</label>
+                <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                  <SelectTrigger data-testid="select-owner-filter">
+                    <SelectValue placeholder="All owners" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Owners</SelectItem>
+                    {teamUsers.map((user) => (
+                      <SelectItem key={user.id} value={user.id}>
+                        {user.firstName || user.email} {user.lastName || ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Lead Source</label>
+                <Select value={leadSourceFilter} onValueChange={setLeadSourceFilter}>
+                  <SelectTrigger data-testid="select-source-filter">
+                    <SelectValue placeholder="All sources" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Sources</SelectItem>
+                    {leadSources.filter(s => s.isActive).map((source) => (
+                      <SelectItem key={source.id} value={String(source.id)}>
+                        {source.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Pipeline Stage</label>
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger data-testid="select-status-filter">
+                    <SelectValue placeholder="All stages" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Stages</SelectItem>
+                    <SelectItem value="lead">Leads</SelectItem>
+                    <SelectItem value="prospect">Prospects</SelectItem>
+                    <SelectItem value="proposal_sent">Proposal Sent</SelectItem>
+                    <SelectItem value="won">Won</SelectItem>
+                    <SelectItem value="lost">Lost</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>

@@ -62,6 +62,7 @@ client/src/
 │   ├── activities.tsx   # Activity tracking
 │   ├── reports.tsx      # Analytics
 │   ├── settings.tsx     # Admin configuration
+│   ├── audit-log.tsx    # Audit log viewer
 │   └── admin-users.tsx  # User management (admin only)
 ├── hooks/           # Custom React hooks
 │   └── use-current-user.ts  # Current user context with role helpers
@@ -105,6 +106,15 @@ shared/
 - `GET /api/deals` - List deals
 - `GET /api/activities` - List activities
 
+### Custom Fields (Admin Only)
+- `GET /api/custom-fields` - List all custom fields
+- `POST /api/custom-fields` - Create custom field
+- `PATCH /api/custom-fields/:id` - Update custom field
+- `DELETE /api/custom-fields/:id` - Delete custom field
+
+### Audit Logs
+- `GET /api/audit-logs` - List audit logs with optional filters (entityType, action, startDate, endDate)
+
 ### Admin Routes (Admin Only)
 - `GET /api/admin/users` - List all users
 - `POST /api/admin/users` - Create new user
@@ -128,6 +138,15 @@ shared/
 
 ## Recent Changes
 
+- **January 2026**: Custom Fields management in Settings (admin-only)
+  - Support for text, number, date, dropdown, and boolean field types
+  - Fields can be assigned to contacts, prospects, or deals
+  - Required/optional flag and active/inactive status
+- **January 2026**: Audit Log viewer page with filtering by entity type, action, and date range
+- **January 2026**: Enhanced Reports page with:
+  - Pipeline Value by Stage breakdown (Forecast vs Revenue)
+  - Average Time per Stage calculations
+  - Advanced filters (Owner, Lead Source, Pipeline Stage)
 - **January 2026**: Added Role-Based Access Control (RBAC) with three user roles
   - Admin: Full access including user management
   - Manager: Can view all data and manage team members

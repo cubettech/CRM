@@ -602,13 +602,67 @@ export async function registerRoutes(
     }
   });
 
+  // Team users endpoint (for reports filter - not admin-only)
+  app.get("/api/team/users", isAuthenticated, async (req, res) => {
+    try {
+      const allUsers = await db.select({
+        id: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+      }).from(users);
+      res.json(allUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch team users" });
+    }
+  });
+
   // Reports API
   app.get("/api/reports", isAuthenticated, async (req, res) => {
     try {
-      const contacts = await storage.getContacts();
-      const prospects = await storage.getProspects();
-      const deals = await storage.getDeals();
+      const { owner, leadSource, status } = req.query;
+      
+      let contacts = await storage.getContacts();
+      let prospects = await storage.getProspects();
+      let deals = await storage.getDeals();
       const leadSourcesList = await storage.getLeadSources();
+
+      // Apply filters
+      if (owner && owner !== "all") {
+        contacts = contacts.filter(c => c.leadOwner === owner);
+        prospects = prospects.filter(p => p.presalesOwner === owner);
+        deals = deals.filter(d => d.ownerId === owner);
+      }
+      
+      if (leadSource && leadSource !== "all") {
+        const sourceId = leadSource as string;
+        contacts = contacts.filter(c => c.leadSourceId === sourceId);
+        prospects = prospects.filter(p => p.leadSourceId === sourceId);
+        deals = deals.filter(d => d.leadSourceId === sourceId);
+      }
+      
+      if (status && status !== "all") {
+        switch (status) {
+          case "lead":
+            contacts = contacts.filter(c => c.isLead);
+            prospects = [];
+            deals = [];
+            break;
+          case "prospect":
+            prospects = prospects.filter(p => p.status === "new" || p.status === "qualifying");
+            break;
+          case "proposal_sent":
+            prospects = prospects.filter(p => p.status === "proposal_sent");
+            break;
+          case "won":
+            prospects = prospects.filter(p => p.status === "won");
+            break;
+          case "lost":
+            prospects = prospects.filter(p => p.status === "lost");
+            deals = [];
+            break;
+        }
+      }
 
       const leadSourceMap = new Map(leadSourcesList.map(s => [s.id, s.name]));
 
@@ -914,11 +968,12 @@ export async function registerRoutes(
   // Audit Logs API
   app.get("/api/audit-logs", isAuthenticated, async (req, res) => {
     try {
-      const { entityType, entityId, startDate, endDate } = req.query;
+      const { entityType, entityId, action, startDate, endDate } = req.query;
       const filters: any = {};
       
-      if (entityType) filters.entityType = entityType as string;
+      if (entityType && entityType !== "all") filters.entityType = entityType as string;
       if (entityId) filters.entityId = entityId as string;
+      if (action && action !== "all") filters.action = action as string;
       if (startDate) filters.startDate = new Date(startDate as string);
       if (endDate) filters.endDate = new Date(endDate as string);
       
