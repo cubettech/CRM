@@ -40,7 +40,7 @@ This CRM helps sales teams manage their entire customer lifecycle from initial c
 - **Frontend**: React 18, TypeScript, TailwindCSS, shadcn/ui, TanStack Query
 - **Backend**: Express.js, TypeScript, Drizzle ORM
 - **Database**: PostgreSQL (Neon)
-- **Authentication**: Replit Auth (OIDC)
+- **Authentication**: Email/Password with bcryptjs (session-based)
 - **Charts**: Recharts
 
 ## Project Structure
@@ -74,7 +74,7 @@ server/
 ├── db.ts           # Database connection
 ├── middleware/
 │   └── rbac.ts     # Role-based access control middleware
-└── replit_integrations/auth/  # Replit Auth
+└── replit_integrations/auth/  # Password-based authentication
 
 shared/
 ├── schema.ts        # Drizzle schema & types
@@ -138,6 +138,12 @@ shared/
 
 ## Recent Changes
 
+- **January 2026**: Replaced Replit Auth with email/password authentication
+  - Login and registration pages with secure password requirements (min 6 characters)
+  - Passwords hashed with bcryptjs before storage
+  - Session-based authentication with PostgreSQL session storage
+  - Admin user creation requires password field
+  - Email is immutable after user creation
 - **January 2026**: Custom Fields management in Settings (admin-only)
   - Support for text, number, date, dropdown, and boolean field types
   - Fields can be assigned to contacts, prospects, or deals
@@ -157,5 +163,4 @@ shared/
 - **January 2026**: Monthly Trend report calculates real data from contacts, prospects, and deals
 - **January 2026**: Prospect dialog shows read-only state for won/lost prospects
 - Initial MVP implementation with full pipeline functionality
-- Replit Auth integration for user authentication
 - Seeded default lead sources and loss reasons
