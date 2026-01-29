@@ -27,6 +27,7 @@ import {
   LogOut,
   Shield,
   UserCog,
+  History,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useCurrentUser } from "@/hooks/use-current-user";
@@ -42,6 +43,7 @@ const mainNavItems = [
 
 const secondaryNavItems = [
   { title: "Reports", url: "/reports", icon: BarChart3 },
+  { title: "Audit Log", url: "/audit-log", icon: History },
   { title: "Settings", url: "/settings", icon: Settings },
 ];
 

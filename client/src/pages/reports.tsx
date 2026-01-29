@@ -38,6 +38,8 @@ interface ReportData {
   leadsBySource: { name: string; count: number }[];
   funnelConversion: { stage: string; count: number; value: number }[];
   monthlyTrend: { month: string; leads: number; prospects: number; won: number }[];
+  pipelineByStage: { stage: string; value: number; count: number }[];
+  avgTimePerStage: { stage: string; avgDays: number }[];
   summary: {
     totalLeads: number;
     totalProspects: number;
@@ -45,6 +47,7 @@ interface ReportData {
     totalRevenue: number;
     conversionRate: number;
     avgDealSize: number;
+    forecastValue: number;
   };
 }
 
@@ -86,11 +89,14 @@ export default function Reports() {
     totalRevenue: 0,
     conversionRate: 0,
     avgDealSize: 0,
+    forecastValue: 0,
   };
 
   const leadsBySource = reportData?.leadsBySource || [];
   const funnelConversion = reportData?.funnelConversion || [];
   const monthlyTrend = reportData?.monthlyTrend || [];
+  const pipelineByStage = reportData?.pipelineByStage || [];
+  const avgTimePerStage = reportData?.avgTimePerStage || [];
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("en-US", {
@@ -340,6 +346,92 @@ export default function Reports() {
           )}
         </CardContent>
       </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Pipeline Value by Stage</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {pipelineByStage.map((item, index) => (
+                <div key={item.stage} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">{item.stage}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-muted-foreground">
+                        {item.count} {item.count === 1 ? "deal" : "deals"}
+                      </span>
+                      <span className="font-semibold">{formatCurrency(item.value)}</span>
+                    </div>
+                  </div>
+                  <div className="h-2 bg-muted rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min((item.value / Math.max(summary.totalRevenue, summary.forecastValue, 1)) * 100, 100)}%`,
+                        backgroundColor: COLORS[index % COLORS.length],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {pipelineByStage.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground">
+                  No pipeline data available
+                </div>
+              )}
+              <div className="pt-4 border-t space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Forecast (Proposal Sent)</span>
+                  <span className="font-bold text-primary">{formatCurrency(summary.forecastValue)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Revenue (Won)</span>
+                  <span className="font-bold text-green-600">{formatCurrency(summary.totalRevenue)}</span>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Average Time per Stage</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {avgTimePerStage.length === 0 ? (
+              <div className="h-64 flex items-center justify-center text-muted-foreground">
+                No stage transition data available
+              </div>
+            ) : (
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={avgTimePerStage} layout="vertical">
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis type="number" unit=" days" />
+                    <YAxis dataKey="stage" type="category" width={130} />
+                    <Tooltip
+                      formatter={(value: number) => [`${value} days`, "Avg Time"]}
+                    />
+                    <Bar dataKey="avgDays" fill="hsl(var(--primary))" radius={4} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            <div className="mt-4 space-y-2 text-sm">
+              {avgTimePerStage.map((item) => (
+                <div key={item.stage} className="flex items-center justify-between py-1 border-b last:border-b-0">
+                  <span className="text-muted-foreground">{item.stage}</span>
+                  <span className="font-medium">
+                    {item.avgDays > 0 ? `${item.avgDays} days` : "No data"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

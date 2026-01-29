@@ -1,4 +1,4 @@
-import { eq, and, desc, sql, like, ilike } from "drizzle-orm";
+import { eq, and, desc, sql, like, ilike, gte, lte } from "drizzle-orm";
 import { db } from "./db";
 import {
   contacts,
@@ -12,6 +12,8 @@ import {
   prospectContacts,
   dealContacts,
   attachments,
+  customFields,
+  customFieldValues,
   type Contact,
   type InsertContact,
   type Prospect,
@@ -28,6 +30,10 @@ import {
   type InsertAuditLog,
   type UserRole,
   type InsertUserRole,
+  type CustomField,
+  type InsertCustomField,
+  type CustomFieldValue,
+  type InsertCustomFieldValue,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -70,10 +76,20 @@ export interface IStorage {
 
   // Audit Logs
   createAuditLog(data: InsertAuditLog): Promise<AuditLog>;
+  getAuditLogs(filters?: { entityType?: string; entityId?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]>;
 
   // User Roles
   getUserRole(userId: string): Promise<UserRole | undefined>;
   createUserRole(data: InsertUserRole): Promise<UserRole>;
+
+  // Custom Fields
+  getCustomFields(entityType?: string): Promise<CustomField[]>;
+  getCustomField(id: string): Promise<CustomField | undefined>;
+  createCustomField(data: InsertCustomField): Promise<CustomField>;
+  updateCustomField(id: string, data: Partial<InsertCustomField>): Promise<CustomField | undefined>;
+  deleteCustomField(id: string): Promise<void>;
+  getCustomFieldValues(entityId: string): Promise<CustomFieldValue[]>;
+  setCustomFieldValue(data: InsertCustomFieldValue): Promise<CustomFieldValue>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -228,6 +244,29 @@ export class DatabaseStorage implements IStorage {
     return log;
   }
 
+  async getAuditLogs(filters?: { entityType?: string; entityId?: string; startDate?: Date; endDate?: Date }): Promise<AuditLog[]> {
+    let query = db.select().from(auditLogs);
+    const conditions = [];
+    
+    if (filters?.entityType) {
+      conditions.push(eq(auditLogs.entityType, filters.entityType));
+    }
+    if (filters?.entityId) {
+      conditions.push(eq(auditLogs.entityId, filters.entityId));
+    }
+    if (filters?.startDate) {
+      conditions.push(gte(auditLogs.createdAt, filters.startDate));
+    }
+    if (filters?.endDate) {
+      conditions.push(lte(auditLogs.createdAt, filters.endDate));
+    }
+    
+    if (conditions.length > 0) {
+      return db.select().from(auditLogs).where(and(...conditions)).orderBy(desc(auditLogs.createdAt));
+    }
+    return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt));
+  }
+
   // User Roles
   async getUserRole(userId: string): Promise<UserRole | undefined> {
     const [role] = await db.select().from(userRoles).where(eq(userRoles.userId, userId));
@@ -237,6 +276,64 @@ export class DatabaseStorage implements IStorage {
   async createUserRole(data: InsertUserRole): Promise<UserRole> {
     const [role] = await db.insert(userRoles).values(data).returning();
     return role;
+  }
+
+  // Custom Fields
+  async getCustomFields(entityType?: string): Promise<CustomField[]> {
+    if (entityType) {
+      return db.select().from(customFields)
+        .where(eq(customFields.entityType, entityType as any))
+        .orderBy(customFields.displayOrder);
+    }
+    return db.select().from(customFields).orderBy(customFields.displayOrder);
+  }
+
+  async getCustomField(id: string): Promise<CustomField | undefined> {
+    const [field] = await db.select().from(customFields).where(eq(customFields.id, id));
+    return field;
+  }
+
+  async createCustomField(data: InsertCustomField): Promise<CustomField> {
+    const [field] = await db.insert(customFields).values(data).returning();
+    return field;
+  }
+
+  async updateCustomField(id: string, data: Partial<InsertCustomField>): Promise<CustomField | undefined> {
+    const [field] = await db
+      .update(customFields)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(customFields.id, id))
+      .returning();
+    return field;
+  }
+
+  async deleteCustomField(id: string): Promise<void> {
+    await db.delete(customFieldValues).where(eq(customFieldValues.customFieldId, id));
+    await db.delete(customFields).where(eq(customFields.id, id));
+  }
+
+  async getCustomFieldValues(entityId: string): Promise<CustomFieldValue[]> {
+    return db.select().from(customFieldValues).where(eq(customFieldValues.entityId, entityId));
+  }
+
+  async setCustomFieldValue(data: InsertCustomFieldValue): Promise<CustomFieldValue> {
+    const existing = await db.select().from(customFieldValues)
+      .where(and(
+        eq(customFieldValues.customFieldId, data.customFieldId),
+        eq(customFieldValues.entityId, data.entityId)
+      ));
+    
+    if (existing.length > 0) {
+      const [updated] = await db
+        .update(customFieldValues)
+        .set({ value: data.value, updatedAt: new Date() })
+        .where(eq(customFieldValues.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    
+    const [value] = await db.insert(customFieldValues).values(data).returning();
+    return value;
   }
 }
 

@@ -692,11 +692,77 @@ export async function registerRoutes(
       const totalRevenue = deals.reduce((sum, d) => sum + (parseFloat(d.finalValue) || 0), 0);
       const conversionRate = totalLeads > 0 ? (wonCount / totalLeads) * 100 : 0;
       const avgDealSize = wonCount > 0 ? totalRevenue / wonCount : 0;
+      
+      // Pipeline Value Breakdown
+      const forecastValue = prospects
+        .filter(p => p.status === "proposal_sent")
+        .reduce((sum, p) => sum + (parseFloat(p.estimatedValue) || 0), 0);
+      
+      const revenueValue = deals.reduce((sum, d) => sum + (parseFloat(d.finalValue) || 0), 0);
+      
+      const prospectValue = prospects
+        .filter(p => p.status === "new" || p.status === "qualifying")
+        .reduce((sum, p) => sum + (parseFloat(p.estimatedValue) || 0), 0);
+      
+      const pipelineByStage = [
+        { stage: "Prospect", value: prospectValue, count: prospects.filter(p => p.status === "new" || p.status === "qualifying").length },
+        { stage: "Proposal Sent", value: forecastValue, count: prospects.filter(p => p.status === "proposal_sent").length },
+        { stage: "Won", value: revenueValue, count: deals.length },
+      ];
+      
+      // Average time per stage (using audit logs)
+      const auditLogs = await storage.getAuditLogs();
+      const stageTransitions: Map<string, number[]> = new Map();
+      
+      // Group transitions by contact/prospect to calculate time between stages
+      const entityTimelines = new Map<string, { action: string; timestamp: Date }[]>();
+      
+      auditLogs
+        .filter(log => ["converted", "proposal_sent", "won", "lost"].includes(log.action))
+        .forEach(log => {
+          const key = `${log.entityType}-${log.entityId}`;
+          if (!entityTimelines.has(key)) {
+            entityTimelines.set(key, []);
+          }
+          entityTimelines.get(key)!.push({
+            action: log.action,
+            timestamp: new Date(log.createdAt),
+          });
+        });
+      
+      // Calculate average days between stages
+      const leadToProspectDays: number[] = [];
+      const prospectToProposalDays: number[] = [];
+      const proposalToCloseDays: number[] = [];
+      
+      entityTimelines.forEach((timeline) => {
+        timeline.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+        
+        for (let i = 1; i < timeline.length; i++) {
+          const prev = timeline[i - 1];
+          const curr = timeline[i];
+          const daysDiff = Math.abs(curr.timestamp.getTime() - prev.timestamp.getTime()) / (1000 * 60 * 60 * 24);
+          
+          if (prev.action === "converted" && curr.action === "proposal_sent") {
+            prospectToProposalDays.push(daysDiff);
+          } else if (curr.action === "won" || curr.action === "lost") {
+            proposalToCloseDays.push(daysDiff);
+          }
+        }
+      });
+      
+      const avgTimePerStage = [
+        { stage: "Lead → Prospect", avgDays: leadToProspectDays.length > 0 ? Math.round(leadToProspectDays.reduce((a, b) => a + b, 0) / leadToProspectDays.length) : 0 },
+        { stage: "Prospect → Proposal", avgDays: prospectToProposalDays.length > 0 ? Math.round(prospectToProposalDays.reduce((a, b) => a + b, 0) / prospectToProposalDays.length) : 0 },
+        { stage: "Proposal → Close", avgDays: proposalToCloseDays.length > 0 ? Math.round(proposalToCloseDays.reduce((a, b) => a + b, 0) / proposalToCloseDays.length) : 0 },
+      ];
 
       res.json({
         leadsBySource,
         funnelConversion,
         monthlyTrend,
+        pipelineByStage,
+        avgTimePerStage,
         summary: {
           totalLeads,
           totalProspects,
@@ -704,6 +770,7 @@ export async function registerRoutes(
           totalRevenue,
           conversionRate,
           avgDealSize,
+          forecastValue,
         },
       });
     } catch (error) {
@@ -798,6 +865,67 @@ export async function registerRoutes(
       res.json(user);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Custom Fields API
+  app.get("/api/custom-fields", isAuthenticated, async (req, res) => {
+    try {
+      const entityType = req.query.entityType as string | undefined;
+      const fields = await storage.getCustomFields(entityType);
+      res.json(fields);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch custom fields" });
+    }
+  });
+
+  app.post("/api/custom-fields", isAuthenticated, requireRole("admin"), async (req, res) => {
+    try {
+      const field = await storage.createCustomField(req.body);
+      res.status(201).json(field);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to create custom field" });
+    }
+  });
+
+  app.patch("/api/custom-fields/:id", isAuthenticated, requireRole("admin"), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const field = await storage.updateCustomField(id, req.body);
+      if (!field) {
+        return res.status(404).json({ message: "Custom field not found" });
+      }
+      res.json(field);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update custom field" });
+    }
+  });
+
+  app.delete("/api/custom-fields/:id", isAuthenticated, requireRole("admin"), async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteCustomField(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete custom field" });
+    }
+  });
+
+  // Audit Logs API
+  app.get("/api/audit-logs", isAuthenticated, async (req, res) => {
+    try {
+      const { entityType, entityId, startDate, endDate } = req.query;
+      const filters: any = {};
+      
+      if (entityType) filters.entityType = entityType as string;
+      if (entityId) filters.entityId = entityId as string;
+      if (startDate) filters.startDate = new Date(startDate as string);
+      if (endDate) filters.endDate = new Date(endDate as string);
+      
+      const logs = await storage.getAuditLogs(Object.keys(filters).length > 0 ? filters : undefined);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch audit logs" });
     }
   });
 

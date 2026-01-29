@@ -10,6 +10,31 @@ export const leadStatusEnum = pgEnum("lead_status", ["active", "nurturing", "los
 export const prospectStatusEnum = pgEnum("prospect_status", ["presales", "proposal_sent", "negotiation", "on_hold", "lost", "won"]);
 export const activityTypeEnum = pgEnum("activity_type", ["call", "email", "meeting", "note"]);
 export const pipelineStageEnum = pgEnum("pipeline_stage", ["lead", "prospect", "proposal_sent", "won", "lost"]);
+export const customFieldTypeEnum = pgEnum("custom_field_type", ["text", "number", "date", "dropdown", "boolean"]);
+export const customFieldEntityEnum = pgEnum("custom_field_entity", ["contact", "prospect", "deal"]);
+
+export const customFields = pgTable("custom_fields", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull(),
+  fieldType: customFieldTypeEnum("field_type").notNull(),
+  entityType: customFieldEntityEnum("entity_type").notNull(),
+  isRequired: boolean("is_required").default(false).notNull(),
+  dropdownOptions: text("dropdown_options").array(),
+  visibleToRoles: text("visible_to_roles").array(),
+  isActive: boolean("is_active").default(true).notNull(),
+  displayOrder: integer("display_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const customFieldValues = pgTable("custom_field_values", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  customFieldId: varchar("custom_field_id").notNull(),
+  entityId: varchar("entity_id").notNull(),
+  value: text("value"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
 
 export const leadSources = pgTable("lead_sources", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -156,6 +181,8 @@ export const attachments = pgTable("attachments", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const insertCustomFieldSchema = createInsertSchema(customFields).omit({ id: true, createdAt: true, updatedAt: true });
+export const insertCustomFieldValueSchema = createInsertSchema(customFieldValues).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertLeadSourceSchema = createInsertSchema(leadSources).omit({ id: true, createdAt: true });
 export const insertLossReasonSchema = createInsertSchema(lossReasons).omit({ id: true, createdAt: true });
 export const insertUserRoleSchema = createInsertSchema(userRoles).omit({ id: true, createdAt: true });
@@ -168,6 +195,10 @@ export const insertActivitySchema = createInsertSchema(activities).omit({ id: tr
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, createdAt: true });
 export const insertAttachmentSchema = createInsertSchema(attachments).omit({ id: true, createdAt: true });
 
+export type InsertCustomField = z.infer<typeof insertCustomFieldSchema>;
+export type CustomField = typeof customFields.$inferSelect;
+export type InsertCustomFieldValue = z.infer<typeof insertCustomFieldValueSchema>;
+export type CustomFieldValue = typeof customFieldValues.$inferSelect;
 export type InsertLeadSource = z.infer<typeof insertLeadSourceSchema>;
 export type LeadSource = typeof leadSources.$inferSelect;
 export type InsertLossReason = z.infer<typeof insertLossReasonSchema>;
