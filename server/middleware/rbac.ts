@@ -8,24 +8,23 @@ type RoleType = "admin" | "manager" | "sales_rep";
 declare global {
   namespace Express {
     interface User {
-      claims: {
-        sub: string;
-        email?: string;
-        first_name?: string;
-        last_name?: string;
-      };
-      role?: RoleType;
+      id: string;
+      email: string;
+      firstName?: string | null;
+      lastName?: string | null;
+      role: RoleType;
+      profileImageUrl?: string | null;
     }
   }
 }
 
 export async function attachUserRole(req: Request, res: Response, next: NextFunction) {
-  if (req.user?.claims?.sub) {
+  if (req.user?.id) {
     try {
       const [user] = await db
         .select()
         .from(users)
-        .where(eq(users.id, req.user.claims.sub))
+        .where(eq(users.id, req.user.id))
         .limit(1);
       
       if (user) {
@@ -44,7 +43,7 @@ export function requireRole(...allowedRoles: RoleType[]) {
       return res.status(401).json({ message: "Unauthorized" });
     }
 
-    const userId = req.user?.claims?.sub;
+    const userId = (req.user as any)?.id;
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized" });
     }
@@ -68,7 +67,7 @@ export function requireRole(...allowedRoles: RoleType[]) {
         return res.status(403).json({ message: "Access denied. Insufficient permissions." });
       }
 
-      req.user!.role = user.role as RoleType;
+      (req.user as any).role = user.role as RoleType;
       next();
     } catch (error) {
       console.error("Error checking user role:", error);

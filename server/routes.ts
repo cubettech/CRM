@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { setupAuth, isAuthenticated } from "./replit_integrations/auth";
 import { requireRole } from "./middleware/rbac";
 import {
   insertContactSchema,
@@ -25,7 +25,17 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Setup authentication first
   await setupAuth(app);
-  registerAuthRoutes(app);
+  
+  // Get current authenticated user
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const user = req.user;
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
 
   // Contacts API
   app.get("/api/contacts", isAuthenticated, async (req, res) => {
@@ -39,7 +49,7 @@ export async function registerRoutes(
 
   app.post("/api/contacts", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const data = insertContactSchema.parse({
         ...req.body,
         createdById: userId,
@@ -76,7 +86,7 @@ export async function registerRoutes(
 
   app.patch("/api/contacts/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const { id } = req.params;
       
       const existing = await storage.getContact(id);
@@ -101,7 +111,7 @@ export async function registerRoutes(
 
   app.delete("/api/contacts/:id", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const { id } = req.params;
       
       await storage.deleteContact(id);
@@ -151,7 +161,7 @@ export async function registerRoutes(
 
   app.post("/api/activities", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const data = insertActivitySchema.parse({
         ...req.body,
         ownerId: userId,
@@ -269,7 +279,7 @@ export async function registerRoutes(
   // Lifecycle Transitions API
   app.post("/api/lifecycle/convert-to-prospect", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const data = convertToProspectSchema.parse(req.body);
       
       const contact = await storage.getContact(data.contactId);
@@ -328,7 +338,7 @@ export async function registerRoutes(
 
   app.post("/api/lifecycle/mark-proposal-sent", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const { prospectId } = req.body;
       
       const prospect = await storage.getProspect(prospectId);
@@ -361,7 +371,7 @@ export async function registerRoutes(
 
   app.post("/api/lifecycle/mark-won", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const data = markWonSchema.parse(req.body);
       
       const prospect = await storage.getProspect(data.prospectId);
@@ -412,7 +422,7 @@ export async function registerRoutes(
 
   app.post("/api/lifecycle/mark-lost", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       const data = markLostSchema.parse(req.body);
       
       if (data.entityType === "contact") {
@@ -902,7 +912,7 @@ export async function registerRoutes(
   // Get current user with role
   app.get("/api/me", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.id;
       if (!userId) {
         return res.status(401).json({ message: "Unauthorized" });
       }
