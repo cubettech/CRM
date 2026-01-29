@@ -228,12 +228,13 @@ export async function setupAuth(app: Express) {
         return res.json({ message: "If an account with that email exists, a password reset link has been sent." });
       }
 
-      const token = crypto.randomBytes(32).toString("hex");
+      const rawToken = crypto.randomBytes(32).toString("hex");
+      const hashedToken = crypto.createHash("sha256").update(rawToken).digest("hex");
       const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
       await db.insert(passwordResetTokens).values({
         userId: user.id,
-        token,
+        token: hashedToken,
         expiresAt,
       });
 
@@ -243,7 +244,7 @@ export async function setupAuth(app: Express) {
         ? `https://${process.env.REPLIT_DEPLOYMENT_URL}`
         : "http://localhost:5000";
       
-      const resetUrl = `${baseUrl}/reset-password?token=${token}`;
+      const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
 
       try {
         await sendPasswordResetEmail(user.email, resetUrl, user.firstName || undefined);
@@ -271,12 +272,14 @@ export async function setupAuth(app: Express) {
         return res.status(400).json({ message: "Password must be at least 6 characters" });
       }
 
+      const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
       const [resetToken] = await db
         .select()
         .from(passwordResetTokens)
         .where(
           and(
-            eq(passwordResetTokens.token, token),
+            eq(passwordResetTokens.token, hashedToken),
             gt(passwordResetTokens.expiresAt, new Date())
           )
         )
@@ -317,12 +320,14 @@ export async function setupAuth(app: Express) {
         return res.status(400).json({ valid: false, message: "Token is required" });
       }
 
+      const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
       const [resetToken] = await db
         .select()
         .from(passwordResetTokens)
         .where(
           and(
-            eq(passwordResetTokens.token, token),
+            eq(passwordResetTokens.token, hashedToken),
             gt(passwordResetTokens.expiresAt, new Date())
           )
         )

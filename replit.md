@@ -41,6 +41,7 @@ This CRM helps sales teams manage their entire customer lifecycle from initial c
 - **Backend**: Express.js, TypeScript, Drizzle ORM
 - **Database**: PostgreSQL (Neon)
 - **Authentication**: Email/Password with bcryptjs (session-based)
+- **Email**: Resend (for password reset emails)
 - **Charts**: Recharts
 
 ## Project Structure
@@ -142,6 +143,8 @@ shared/
   - Login and registration pages with secure password requirements (min 6 characters)
   - Passwords hashed with bcryptjs before storage
   - Session-based authentication with PostgreSQL session storage
+  - Forgot password flow with email-based reset using Resend
+  - Password reset tokens expire after 1 hour
   - Admin user creation requires password field
   - Email is immutable after user creation
 - **January 2026**: Custom Fields management in Settings (admin-only)
