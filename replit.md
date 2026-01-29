@@ -16,6 +16,8 @@ This CRM helps sales teams manage their entire customer lifecycle from initial c
 - **Activity Tracking**: Log calls, emails, meetings, and notes
 - **Audit Logging**: Track all status changes and lifecycle transitions
 - **Reports & Analytics**: Pipeline value, conversion rates, leads by source
+- **Role-Based Access Control (RBAC)**: Three user roles (admin, manager, sales_rep) with permission-based access
+- **User Management**: Admin dashboard for creating users, assigning roles, and activating/deactivating accounts
 
 ## Data Model
 
@@ -59,14 +61,18 @@ client/src/
 │   ├── deals.tsx        # Won deals
 │   ├── activities.tsx   # Activity tracking
 │   ├── reports.tsx      # Analytics
-│   └── settings.tsx     # Admin configuration
+│   ├── settings.tsx     # Admin configuration
+│   └── admin-users.tsx  # User management (admin only)
 ├── hooks/           # Custom React hooks
+│   └── use-current-user.ts  # Current user context with role helpers
 └── lib/             # Utility functions
 
 server/
 ├── routes.ts        # API endpoints
 ├── storage.ts       # Database operations
 ├── db.ts           # Database connection
+├── middleware/
+│   └── rbac.ts     # Role-based access control middleware
 └── replit_integrations/auth/  # Replit Auth
 
 shared/
@@ -99,6 +105,11 @@ shared/
 - `GET /api/deals` - List deals
 - `GET /api/activities` - List activities
 
+### Admin Routes (Admin Only)
+- `GET /api/admin/users` - List all users
+- `POST /api/admin/users` - Create new user
+- `PATCH /api/admin/users/:id` - Update user (role, status)
+
 ## Development
 
 ### Environment Variables
@@ -117,6 +128,15 @@ shared/
 
 ## Recent Changes
 
+- **January 2026**: Added Role-Based Access Control (RBAC) with three user roles
+  - Admin: Full access including user management
+  - Manager: Can view all data and manage team members
+  - Sales Rep: Can manage own contacts, leads, and activities
+- **January 2026**: Admin User Management page for creating/editing users and managing roles
+- **January 2026**: RBAC middleware protects admin routes on backend
+- **January 2026**: Frontend role guards redirect unauthorized users
+- **January 2026**: Monthly Trend report calculates real data from contacts, prospects, and deals
+- **January 2026**: Prospect dialog shows read-only state for won/lost prospects
 - Initial MVP implementation with full pipeline functionality
 - Replit Auth integration for user authentication
 - Seeded default lead sources and loss reasons
