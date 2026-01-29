@@ -207,7 +207,11 @@ export default function Auth() {
                             <Input
                               placeholder="John"
                               data-testid="input-first-name"
-                              {...field}
+                              value={field.value}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                              name={field.name}
+                              ref={field.ref}
                             />
                           </FormControl>
                           <FormMessage />
@@ -224,7 +228,11 @@ export default function Auth() {
                             <Input
                               placeholder="Doe"
                               data-testid="input-last-name"
-                              {...field}
+                              value={field.value}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                              name={field.name}
+                              ref={field.ref}
                             />
                           </FormControl>
                           <FormMessage />
@@ -243,7 +251,11 @@ export default function Auth() {
                             type="email"
                             placeholder="name@company.com"
                             data-testid="input-register-email"
-                            {...field}
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
                           />
                         </FormControl>
                         <FormMessage />
@@ -261,7 +273,11 @@ export default function Auth() {
                             type="password"
                             placeholder="At least 6 characters"
                             data-testid="input-register-password"
-                            {...field}
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
                           />
                         </FormControl>
                         <FormMessage />
@@ -279,7 +295,11 @@ export default function Auth() {
                             type="password"
                             placeholder="Confirm your password"
                             data-testid="input-confirm-password"
-                            {...field}
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            name={field.name}
+                            ref={field.ref}
                           />
                         </FormControl>
                         <FormMessage />
