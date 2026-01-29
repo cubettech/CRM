@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Trophy, XCircle, FileText, Building2 } from "lucide-react";
+import { Trophy, XCircle, FileText, Building2, CheckCircle2 } from "lucide-react";
 import type { LossReason } from "@shared/schema";
 
 const markWonSchema = z.object({
@@ -172,6 +172,10 @@ export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActio
 
   if (!item) return null;
 
+  const isWon = item.status === "won";
+  const isLost = item.status === "lost";
+  const isClosed = isWon || isLost;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
@@ -190,6 +194,37 @@ export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActio
           </DialogDescription>
         </DialogHeader>
 
+        {isWon && (
+          <div className="text-center py-8">
+            <CheckCircle2 className="w-16 h-16 mx-auto text-green-500 mb-4" />
+            <h3 className="font-semibold text-lg mb-2">Deal Won!</h3>
+            <p className="text-muted-foreground">
+              This prospect has been converted to a deal. View it in the Deals section.
+            </p>
+            <DialogFooter className="mt-6">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
+
+        {isLost && (
+          <div className="text-center py-8">
+            <XCircle className="w-16 h-16 mx-auto text-red-500 mb-4" />
+            <h3 className="font-semibold text-lg mb-2">Prospect Lost</h3>
+            <p className="text-muted-foreground">
+              This prospect has been marked as lost.
+            </p>
+            <DialogFooter className="mt-6">
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
+        )}
+
+        {!isClosed && (
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2">
           <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="proposal" className="gap-1 text-xs" data-testid="tab-proposal">
@@ -413,6 +448,7 @@ export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActio
             </Form>
           </TabsContent>
         </Tabs>
+        )}
       </DialogContent>
     </Dialog>
   );
