@@ -54,7 +54,7 @@ export default function Reports() {
   const [dateRange, setDateRange] = useState("30");
 
   const { data: reportData, isLoading } = useQuery<ReportData>({
-    queryKey: ["/api/reports", { days: dateRange }],
+    queryKey: ["/api/reports"],
   });
 
   if (isLoading) {
