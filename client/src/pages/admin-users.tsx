@@ -48,15 +48,25 @@ import { Search, Plus, Users, Shield, UserCog, Edit2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import type { User } from "@shared/schema";
 
-const userFormSchema = z.object({
+const createUserFormSchema = z.object({
   email: z.string().email("Invalid email address"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
   role: z.enum(["admin", "manager", "sales_rep"]),
   isActive: z.boolean(),
 });
 
-type UserFormValues = z.infer<typeof userFormSchema>;
+const updateUserFormSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().optional(),
+  firstName: z.string().min(1, "First name is required"),
+  lastName: z.string().min(1, "Last name is required"),
+  role: z.enum(["admin", "manager", "sales_rep"]),
+  isActive: z.boolean(),
+});
+
+type UserFormValues = z.infer<typeof createUserFormSchema>;
 
 export default function AdminUsers() {
   const [searchQuery, setSearchQuery] = useState("");
@@ -84,16 +94,20 @@ export default function AdminUsers() {
     enabled: isAdmin, // Only fetch if admin
   });
 
+  const formKey = selectedUser ? `edit-${selectedUser.id}` : "create-new";
+  
   const form = useForm<UserFormValues>({
-    resolver: zodResolver(userFormSchema),
+    resolver: zodResolver(selectedUser ? updateUserFormSchema : createUserFormSchema),
     defaultValues: {
       email: "",
+      password: "",
       firstName: "",
       lastName: "",
       role: "sales_rep",
       isActive: true,
     },
-  });
+    key: formKey,
+  } as any);
 
   const createMutation = useMutation({
     mutationFn: async (data: UserFormValues) => {
@@ -147,6 +161,7 @@ export default function AdminUsers() {
       setSelectedUser(user);
       form.reset({
         email: user.email || "",
+        password: "",
         firstName: user.firstName || "",
         lastName: user.lastName || "",
         role: (user.role as "admin" | "manager" | "sales_rep") || "sales_rep",
@@ -156,6 +171,7 @@ export default function AdminUsers() {
       setSelectedUser(null);
       form.reset({
         email: "",
+        password: "",
         firstName: "",
         lastName: "",
         role: "sales_rep",
@@ -435,6 +451,32 @@ export default function AdminUsers() {
                         {...field}
                         disabled={!!selectedUser}
                         data-testid="input-user-email"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      Password
+                      {selectedUser && (
+                        <span className="text-muted-foreground text-xs ml-1">
+                          (leave empty to keep current)
+                        </span>
+                      )}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type="password"
+                        placeholder={selectedUser ? "Enter new password" : "At least 6 characters"}
+                        {...field}
+                        data-testid="input-user-password"
                       />
                     </FormControl>
                     <FormMessage />

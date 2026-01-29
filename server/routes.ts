@@ -854,27 +854,36 @@ export async function registerRoutes(
 
   app.post("/api/admin/users", isAuthenticated, requireRole("admin"), async (req, res) => {
     try {
-      const { email, firstName, lastName, role, isActive } = req.body;
+      const { email, password, firstName, lastName, role, isActive } = req.body;
       
-      if (!email || !firstName || !lastName) {
-        return res.status(400).json({ message: "Email, first name, and last name are required" });
+      if (!email || !firstName || !lastName || !password) {
+        return res.status(400).json({ message: "Email, password, first name, and last name are required" });
+      }
+      
+      if (password.length < 6) {
+        return res.status(400).json({ message: "Password must be at least 6 characters" });
       }
       
       // Check if user already exists
-      const [existing] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      const [existing] = await db.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
       if (existing) {
         return res.status(400).json({ message: "User with this email already exists" });
       }
       
+      const bcrypt = await import("bcryptjs");
+      const hashedPassword = await bcrypt.hash(password, 10);
+      
       const [newUser] = await db.insert(users).values({
-        email,
+        email: email.toLowerCase(),
+        password: hashedPassword,
         firstName,
         lastName,
         role: role || "sales_rep",
         isActive: isActive ?? true,
       }).returning();
       
-      res.status(201).json(newUser);
+      const { password: _, ...userWithoutPassword } = newUser;
+      res.status(201).json(userWithoutPassword);
     } catch (error) {
       console.error("Error creating user:", error);
       res.status(500).json({ message: "Failed to create user" });
@@ -884,17 +893,31 @@ export async function registerRoutes(
   app.patch("/api/admin/users/:id", isAuthenticated, requireRole("admin"), async (req, res) => {
     try {
       const { id } = req.params;
-      const { firstName, lastName, role, isActive } = req.body;
+      const { firstName, lastName, role, isActive, password, email } = req.body;
+      
+      if (email !== undefined) {
+        return res.status(400).json({ message: "Email cannot be changed" });
+      }
+      
+      const updateData: any = {
+        firstName,
+        lastName,
+        role,
+        isActive,
+        updatedAt: new Date(),
+      };
+      
+      if (password && password.length > 0) {
+        if (password.length < 6) {
+          return res.status(400).json({ message: "Password must be at least 6 characters" });
+        }
+        const bcrypt = await import("bcryptjs");
+        updateData.password = await bcrypt.hash(password, 10);
+      }
       
       const [updated] = await db
         .update(users)
-        .set({
-          firstName,
-          lastName,
-          role,
-          isActive,
-          updatedAt: new Date(),
-        })
+        .set(updateData)
         .where(eq(users.id, id))
         .returning();
       
@@ -902,7 +925,8 @@ export async function registerRoutes(
         return res.status(404).json({ message: "User not found" });
       }
       
-      res.json(updated);
+      const { password: _, ...userWithoutPassword } = updated;
+      res.json(userWithoutPassword);
     } catch (error) {
       console.error("Error updating user:", error);
       res.status(500).json({ message: "Failed to update user" });
