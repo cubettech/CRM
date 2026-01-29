@@ -50,13 +50,24 @@ export async function registerRoutes(
   app.post("/api/contacts", isAuthenticated, async (req: any, res) => {
     try {
       const userId = (req.user as any)?.id;
+      
+      // Validate mandatory lead fields when marking as lead
+      if (req.body.isLead) {
+        if (!req.body.leadSourceId) {
+          return res.status(400).json({ message: "Lead Source is required when marking as lead" });
+        }
+        if (!req.body.leadOwnerId) {
+          return res.status(400).json({ message: "Lead Owner is required when marking as lead" });
+        }
+      }
+      
       const data = insertContactSchema.parse({
         ...req.body,
         createdById: userId,
         pipelineStage: req.body.isLead ? "lead" : null,
         stageEnteredAt: req.body.isLead ? new Date() : null,
-        leadStatus: req.body.isLead ? "active" : null,
-        leadOwnerId: req.body.isLead ? userId : null,
+        leadStatus: req.body.isLead ? (req.body.leadStatus || "active") : null,
+        leadOwnerId: req.body.isLead ? req.body.leadOwnerId : null,
       });
       
       // Check for duplicate email
@@ -94,7 +105,31 @@ export async function registerRoutes(
         return res.status(404).json({ message: "Contact not found" });
       }
 
-      const contact = await storage.updateContact(id, req.body);
+      const updateData = { ...req.body };
+      
+      // Validate mandatory lead fields when marking as lead
+      if (req.body.isLead && !existing.isLead) {
+        // Being converted to a lead for the first time - require mandatory fields
+        if (!req.body.leadSourceId && !existing.leadSourceId) {
+          return res.status(400).json({ message: "Lead Source is required when marking as lead" });
+        }
+        if (!req.body.leadOwnerId) {
+          return res.status(400).json({ message: "Lead Owner is required when marking as lead" });
+        }
+        updateData.pipelineStage = "lead";
+        updateData.stageEnteredAt = new Date();
+        updateData.leadStatus = req.body.leadStatus || "active";
+      } else if (req.body.isLead) {
+        // Already a lead, ensure status and owner are set if missing
+        if (!existing.leadStatus && !req.body.leadStatus) {
+          updateData.leadStatus = "active";
+        }
+        if (!existing.leadOwnerId && !req.body.leadOwnerId) {
+          updateData.leadOwnerId = userId;
+        }
+      }
+
+      const contact = await storage.updateContact(id, updateData);
       
       await storage.createAuditLog({
         entityType: "contact",

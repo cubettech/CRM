@@ -34,6 +34,13 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import type { LeadSource } from "@shared/schema";
 
+interface TeamUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
 const contactFormSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
@@ -44,8 +51,11 @@ const contactFormSchema = z.object({
   notes: z.string().optional(),
   isLead: z.boolean().default(false),
   leadSourceId: z.string().optional(),
+  leadOwnerId: z.string().optional(),
+  leadStatus: z.enum(["active", "nurturing", "lost"]).optional(),
   leadInterest: z.string().optional(),
   leadServiceLine: z.string().optional(),
+  salesNotes: z.string().optional(),
 });
 
 type ContactFormValues = z.infer<typeof contactFormSchema>;
@@ -64,6 +74,10 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
     queryKey: ["/api/lead-sources"],
   });
 
+  const { data: teamUsers = [] } = useQuery<TeamUser[]>({
+    queryKey: ["/api/team/users"],
+  });
+
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: {
@@ -76,8 +90,11 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
       notes: "",
       isLead: false,
       leadSourceId: "",
+      leadOwnerId: "",
+      leadStatus: "active",
       leadInterest: "",
       leadServiceLine: "",
+      salesNotes: "",
     },
   });
 
@@ -93,8 +110,11 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
         notes: contact?.notes || "",
         isLead: contact?.isLead || false,
         leadSourceId: contact?.leadSourceId || "",
+        leadOwnerId: contact?.leadOwnerId || "",
+        leadStatus: contact?.leadStatus || "active",
         leadInterest: contact?.leadInterest || "",
         leadServiceLine: contact?.leadServiceLine || "",
+        salesNotes: contact?.salesNotes || "",
       });
     }
   }, [open, contact, form]);
@@ -141,6 +161,28 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
   });
 
   const onSubmit = (data: ContactFormValues) => {
+    if (data.isLead) {
+      if (!data.leadSourceId) {
+        toast({
+          title: "Lead Source is required",
+          description: "Please select a lead source when marking as lead",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!data.leadOwnerId) {
+        toast({
+          title: "Lead Owner is required",
+          description: "Please select a lead owner when marking as lead",
+          variant: "destructive",
+        });
+        return;
+      }
+      if (!data.leadStatus) {
+        data.leadStatus = "active";
+      }
+    }
+    
     if (contact?.id) {
       updateMutation.mutate(data);
     } else {
@@ -285,24 +327,72 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
 
             {isLead && (
               <div className="space-y-4 border rounded-md p-4 bg-muted/30">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="leadSourceId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lead Source *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-lead-source">
+                              <SelectValue placeholder="Select lead source" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {leadSources.map((source) => (
+                              <SelectItem key={source.id} value={source.id}>
+                                {source.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="leadOwnerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Lead Owner *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-lead-owner">
+                              <SelectValue placeholder="Select lead owner" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {teamUsers.map((user) => (
+                              <SelectItem key={user.id} value={user.id}>
+                                {user.firstName} {user.lastName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
                 <FormField
                   control={form.control}
-                  name="leadSourceId"
+                  name="leadStatus"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Lead Source *</FormLabel>
+                      <FormLabel>Lead Status</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger data-testid="select-lead-source">
-                            <SelectValue placeholder="Select lead source" />
+                          <SelectTrigger data-testid="select-lead-status">
+                            <SelectValue placeholder="Select status" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {leadSources.map((source) => (
-                            <SelectItem key={source.id} value={source.id}>
-                              {source.name}
-                            </SelectItem>
-                          ))}
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="nurturing">Nurturing</SelectItem>
+                          <SelectItem value="lost">Lost</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -315,9 +405,9 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
                     name="leadInterest"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Interest Area</FormLabel>
+                        <FormLabel>Interest / Service Line</FormLabel>
                         <FormControl>
-                          <Input {...field} data-testid="input-lead-interest" />
+                          <Input {...field} placeholder="e.g., AI, Web Development" data-testid="input-lead-interest" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -328,15 +418,28 @@ export function ContactDialog({ open, onOpenChange, contact }: ContactDialogProp
                     name="leadServiceLine"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Service Line</FormLabel>
+                        <FormLabel>Industry</FormLabel>
                         <FormControl>
-                          <Input {...field} data-testid="input-service-line" />
+                          <Input {...field} placeholder="e.g., Healthcare, Fintech" data-testid="input-service-line" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
+                <FormField
+                  control={form.control}
+                  name="salesNotes"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Sales Notes</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} rows={2} placeholder="Internal notes about this lead..." data-testid="textarea-sales-notes" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
             )}
 

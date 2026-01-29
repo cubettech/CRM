@@ -32,12 +32,14 @@ export default function Leads() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<any>(null);
 
-  const { data: leads = [], isLoading } = useQuery<Contact[]>({
-    queryKey: ["/api/contacts", { isLead: true }],
+  const { data: contacts = [], isLoading } = useQuery<Contact[]>({
+    queryKey: ["/api/contacts"],
   });
+  
+  // Filter to only show leads
+  const leads = contacts.filter((c) => c.isLead);
 
   const filteredLeads = leads
-    .filter((lead) => lead.isLead)
     .filter((lead) => {
       if (!searchQuery) return true;
       const query = searchQuery.toLowerCase();
