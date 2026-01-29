@@ -201,8 +201,8 @@ export const markAsLeadSchema = z.object({
 
 export const convertToProspectSchema = z.object({
   contactId: z.string(),
-  companyName: z.string(),
-  presalesOwnerId: z.string(),
+  companyName: z.string().min(1, "Company name is required"),
+  presalesOwnerId: z.string().optional(),
   estimatedValue: z.string().optional(),
   currency: z.string().optional(),
 });
@@ -216,13 +216,13 @@ export const markLostSchema = z.object({
 
 export const markWonSchema = z.object({
   prospectId: z.string(),
-  dealName: z.string(),
-  finalValue: z.string(),
+  dealName: z.string().min(1, "Deal name is required"),
+  finalValue: z.string().min(1, "Final value is required"),
   currency: z.string().optional(),
   startDate: z.string().optional(),
   duration: z.string().optional(),
   scope: z.string().optional(),
-  ownerId: z.string(),
+  ownerId: z.string().optional(),
 });
 
 export type MarkAsLead = z.infer<typeof markAsLeadSchema>;
