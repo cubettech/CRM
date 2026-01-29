@@ -1,0 +1,122 @@
+# Cubet Custom CRM
+
+A comprehensive Customer Relationship Management system built with React, Express, TypeScript, and PostgreSQL.
+
+## Overview
+
+This CRM helps sales teams manage their entire customer lifecycle from initial contact through to closed deals. It features a unified pipeline board, contact management, lead tracking, prospect qualification, deal tracking, and comprehensive reporting.
+
+## Key Features
+
+- **Unified Pipeline Board**: Visual Kanban-style board with 5 stages (Leads, Prospects, Proposal Sent, Won, Lost)
+- **Contact Management**: CRUD operations with duplicate detection by email
+- **Lead Tracking**: Contacts can be marked as leads with source attribution and owner assignment
+- **Prospect Management**: Qualified opportunities with estimated values and stage tracking
+- **Deal Management**: Auto-created when prospects are marked as won
+- **Activity Tracking**: Log calls, emails, meetings, and notes
+- **Audit Logging**: Track all status changes and lifecycle transitions
+- **Reports & Analytics**: Pipeline value, conversion rates, leads by source
+
+## Data Model
+
+### Core Entities
+- **Contact**: Base entity for all people (firstName, lastName, email, company, etc.)
+- **Lead**: A state on Contact (isLead=true) with leadSource, leadOwner, leadStatus
+- **Prospect**: Qualified organization/opportunity with estimatedValue, presalesOwner
+- **Deal**: Won deals only, auto-created from Prospect → Won transition
+- **Activity**: Call, Email, Meeting, or Note linked to Contact/Prospect/Deal
+
+### Pipeline Stages
+1. **Lead**: New contacts marked as leads
+2. **Prospect**: Converted leads with qualified opportunities
+3. **Proposal Sent**: Active proposals pending decision
+4. **Won**: Closed deals (creates Deal record)
+5. **Lost**: Lost opportunities (requires reason + note)
+
+## Tech Stack
+
+- **Frontend**: React 18, TypeScript, TailwindCSS, shadcn/ui, TanStack Query
+- **Backend**: Express.js, TypeScript, Drizzle ORM
+- **Database**: PostgreSQL (Neon)
+- **Authentication**: Replit Auth (OIDC)
+- **Charts**: Recharts
+
+## Project Structure
+
+```
+client/src/
+├── components/       # Reusable UI components
+│   ├── ui/          # shadcn/ui components
+│   ├── app-sidebar.tsx
+│   ├── contact-dialog.tsx
+│   ├── lead-action-dialog.tsx
+│   └── prospect-action-dialog.tsx
+├── pages/           # Page components
+│   ├── pipeline.tsx     # Main dashboard
+│   ├── contacts.tsx     # Contact management
+│   ├── leads.tsx        # Lead view
+│   ├── prospects.tsx    # Prospect management
+│   ├── deals.tsx        # Won deals
+│   ├── activities.tsx   # Activity tracking
+│   ├── reports.tsx      # Analytics
+│   └── settings.tsx     # Admin configuration
+├── hooks/           # Custom React hooks
+└── lib/             # Utility functions
+
+server/
+├── routes.ts        # API endpoints
+├── storage.ts       # Database operations
+├── db.ts           # Database connection
+└── replit_integrations/auth/  # Replit Auth
+
+shared/
+├── schema.ts        # Drizzle schema & types
+└── models/auth.ts   # Auth-related models
+```
+
+## API Endpoints
+
+### Contacts
+- `GET /api/contacts` - List all contacts
+- `POST /api/contacts` - Create contact
+- `PATCH /api/contacts/:id` - Update contact
+- `DELETE /api/contacts/:id` - Delete contact
+
+### Lifecycle Transitions
+- `POST /api/lifecycle/convert-to-prospect` - Convert lead to prospect
+- `POST /api/lifecycle/mark-proposal-sent` - Move to proposal stage
+- `POST /api/lifecycle/mark-won` - Mark as won (creates deal)
+- `POST /api/lifecycle/mark-lost` - Mark as lost (requires reason)
+
+### Settings
+- `GET/POST/PATCH/DELETE /api/lead-sources` - Manage lead sources
+- `GET/POST/PATCH/DELETE /api/loss-reasons` - Manage loss reasons
+
+### Data Views
+- `GET /api/pipeline` - Pipeline board data with stats
+- `GET /api/reports` - Analytics and metrics
+- `GET /api/prospects` - List prospects
+- `GET /api/deals` - List deals
+- `GET /api/activities` - List activities
+
+## Development
+
+### Environment Variables
+- `DATABASE_URL` - PostgreSQL connection string
+- `SESSION_SECRET` - Session encryption key (auto-provided)
+
+### Commands
+- `npm run dev` - Start development server
+- `npm run db:push` - Push schema changes to database
+
+## User Preferences
+
+- Dark mode support (toggle in header)
+- Professional blue color scheme
+- Inter font family
+
+## Recent Changes
+
+- Initial MVP implementation with full pipeline functionality
+- Replit Auth integration for user authentication
+- Seeded default lead sources and loss reasons
