@@ -11,6 +11,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Auth from "@/pages/auth";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
 import Pipeline from "@/pages/pipeline";
 import Contacts from "@/pages/contacts";
 import Leads from "@/pages/leads";
@@ -93,6 +95,8 @@ function UnauthenticatedRouter() {
   return (
     <Switch>
       <Route path="/auth" component={Auth} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
       <Route component={Landing} />
     </Switch>
   );
