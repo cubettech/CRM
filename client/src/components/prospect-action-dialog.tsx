@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -68,8 +68,8 @@ export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActio
   const wonForm = useForm({
     resolver: zodResolver(markWonSchema),
     defaultValues: {
-      dealName: item?.name ? `${item.name} Deal` : "",
-      finalValue: item?.value?.replace(/[^0-9.]/g, "") || "",
+      dealName: "",
+      finalValue: "",
       currency: "USD",
       startDate: "",
       duration: "",
@@ -84,6 +84,24 @@ export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActio
       lossNote: "",
     },
   });
+
+  useEffect(() => {
+    if (open && item) {
+      wonForm.reset({
+        dealName: item.name ? `${item.name} Deal` : "",
+        finalValue: item.value?.replace(/[^0-9.]/g, "") || "",
+        currency: "USD",
+        startDate: "",
+        duration: "",
+        scope: "",
+      });
+      lostForm.reset({
+        lossReasonId: "",
+        lossNote: "",
+      });
+      setActiveTab("proposal");
+    }
+  }, [open, item, wonForm, lostForm]);
 
   const proposalMutation = useMutation({
     mutationFn: async () => {
@@ -156,7 +174,7 @@ export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActio
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Building2 className="w-5 h-5" />
