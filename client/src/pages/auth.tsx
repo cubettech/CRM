@@ -10,7 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Target, ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email"),
@@ -35,6 +35,7 @@ export default function Auth() {
   const [isLogin, setIsLogin] = useState(true);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
 
   const loginForm = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -72,6 +73,7 @@ export default function Auth() {
     onSuccess: (user) => {
       queryClient.setQueryData(["/api/auth/user"], user);
       toast({ title: "Welcome back!", description: `Logged in as ${user.email}` });
+      setLocation("/");
     },
     onError: (error: Error) => {
       toast({ title: "Login failed", description: error.message, variant: "destructive" });
@@ -100,6 +102,7 @@ export default function Auth() {
     onSuccess: (user) => {
       queryClient.setQueryData(["/api/auth/user"], user);
       toast({ title: "Account created!", description: `Welcome, ${user.firstName || user.email}` });
+      setLocation("/");
     },
     onError: (error: Error) => {
       toast({ title: "Registration failed", description: error.message, variant: "destructive" });
