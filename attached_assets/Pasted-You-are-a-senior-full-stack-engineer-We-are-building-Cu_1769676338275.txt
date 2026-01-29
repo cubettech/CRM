@@ -1,0 +1,102 @@
+You are a senior full-stack engineer. We are building “Cubet Custom CRM” using:
+- Backend: Laravel (latest stable), PHP 8.2+
+- Frontend: Vue 3 (Vite) (SPA) OR Inertia + Vue 3 (prefer Inertia if it keeps things simpler)
+- DB: PostgreSQL
+- Auth: Laravel Breeze (Vue/Inertia) or Sanctum (if SPA)
+- ORM: Eloquent
+Goal: Build an MVP CRM matching the attached scope/feature list.
+
+CORE CONCEPTS (STRICT)
+- Contact is the base entity (everyone is a Contact first)
+- Lead is a STATE on Contact (not a separate person entity)
+- Prospect represents a qualified organisation/presales entity
+- Deal is CLOSED-WON only, auto-created when a Prospect is marked Won
+- One unified lifecycle pipeline dashboard with stage transitions + ownership rules
+- Role-based access, audit logs, reporting, and data integrity are mandatory
+
+PIPELINE STAGES (ONE BOARD)
+1) Leads
+2) Prospects
+3) Proposal Sent
+4) Won
+5) Lost
+Implement as a single pipeline board page with filters and stage counts; support drag/drop if feasible, else provide “Move Stage” actions.
+
+MANDATORY RULES
+- Ownership is mandatory at every stage.
+- Lead Source is mandatory when marking a Contact as Lead.
+- Lead Source becomes locked after conversion to Prospect (admin override allowed).
+- When marking Lost: require lossReason + lossDate + note.
+- When marking Won on a Prospect: auto-create a Deal (won-only).
+- Track “age in stage” and “last activity date”; show stale items (no activity > X days).
+
+MODULES / PAGES (MVP)
+1) Auth + RBAC
+   Roles: Sales, Presales, Manager, Management, Admin
+   Enforce RBAC server-side (Policies/Gates + scoped queries).
+
+2) Contacts
+   CRUD, duplicate detection by email, tags, notes
+   Mark as Lead action (requires leadSource + owner)
+   Activity timeline on Contact
+
+3) Leads (Contact-state views)
+   LeadStatus: Active, Nurturing, Lost
+   Fields: leadSource (mandatory), interest/serviceLine, salesNotes, leadOwner (mandatory)
+   Convert to Prospect action
+
+4) Prospects
+   CRUD, dedupe by company name (case-insensitive)
+   Status: Presales, Proposal Sent, Negotiation, On Hold, Lost, Won
+   Owner (Presales mandatory)
+   Attachments (store locally in MVP using Laravel storage)
+   Linked contacts (1+)
+
+5) Deals (Won only)
+   Created automatically from Prospect -> Won
+   Fields: dealName, finalValue, currency, startDate, duration/scope, owner (Sales/AM)
+   Linked contacts + prospect reference
+
+6) Activities & Tasks
+   Types: Call, Email, Meeting, Note
+   Can link to Contact/Prospect/Deal
+   “Next Action” required for Active Leads and Proposal Sent items (MVP: enforce as validation on stage change)
+   Overdue indicator
+
+7) Admin Settings
+   - Manage Lead Sources (default list pre-seeded)
+   - Manage Loss Reasons
+   - Manage Custom Fields (Contact/Prospect/Deal): Text, Number, Date, Dropdown, Boolean; required/optional; role visibility
+   - Manage Users & Roles
+
+8) Reports
+   - Leads by source, funnel conversion (Contact→Lead→Prospect→Proposal→Won), average time per stage
+   - Pipeline value by stage (Forecast = Proposal Sent total; Revenue = Won Deals total)
+   - Filters: date ranges, owner/team, lead source, service line, status, tags
+
+9) Audit Log
+   Log status changes, ownership changes, value changes: who, what, before/after, timestamp.
+
+DELIVERABLES (GENERATE IN THIS REPLIT PROJECT)
+A) Laravel project + Vue 3 UI wired and running
+B) Migrations + seeders for roles, users, lead sources, loss reasons, sample data
+C) Models, Policies, Form Requests (validation), Controllers/Routes (API or Inertia actions)
+D) Service layer for lifecycle transitions (enforce all rules in one place)
+E) README: setup steps, env vars, how to run migrations/seed
+
+IMPLEMENTATION PLAN (DO THIS IN ORDER)
+1) Bootstrap Laravel + Postgres config + Breeze (Inertia+Vue preferred)
+2) Define data model + migrations
+3) RBAC (roles, policies, query scoping)
+4) Lifecycle transition services (MarkLead, ConvertToProspect, MarkProposalSent, MarkWon, MarkLost)
+5) Pipeline board UI + endpoints
+6) CRUD pages (Contacts, Prospects, Deals)
+7) Activities + next-action enforcement
+8) Reports (basic first)
+9) Audit logging
+
+START NOW:
+- Propose the database schema (tables + relationships)
+- Generate migrations + models
+- Add seeders (roles, lead sources, loss reasons, demo users)
+- Build the Pipeline Board page and the lifecycle transition endpoints first
