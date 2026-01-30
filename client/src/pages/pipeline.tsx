@@ -269,6 +269,7 @@ export default function Pipeline() {
   const [leadDialogOpen, setLeadDialogOpen] = useState(false);
   const [prospectDialogOpen, setProspectDialogOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<PipelineItem | null>(null);
+  const [initialDialogTab, setInitialDialogTab] = useState<string | undefined>(undefined);
   const { toast } = useToast();
 
   const { data: pipelineData, isLoading } = useQuery<{
@@ -381,32 +382,68 @@ export default function Pipeline() {
       lost: "Lost",
     };
 
-    // Check if trying to move to won/lost - these require dialogs
-    if (toStage === "won" || toStage === "lost") {
-      toast({
-        title: "Use the dialog",
-        description: `To mark as ${stageNames[toStage]}, click on the card and use the action buttons in the dialog.`,
-      });
+    // Handle stage transitions by opening appropriate dialogs
+    // Lead → Prospect: Open LeadActionDialog with convert tab
+    if (fromStage === "lead" && toStage === "prospect") {
+      setSelectedItem(item);
+      setInitialDialogTab("convert");
+      setLeadDialogOpen(true);
       return;
     }
 
-    if (!validTransitions[fromStage]?.includes(toStage)) {
-      toast({
-        title: "Invalid move",
-        description: `Cannot move from ${stageNames[fromStage]} to ${stageNames[toStage]}. Items can only move forward in the pipeline.`,
-        variant: "destructive",
-      });
+    // Lead → Lost: Open LeadActionDialog with lost tab
+    if (fromStage === "lead" && toStage === "lost") {
+      setSelectedItem(item);
+      setInitialDialogTab("lost");
+      setLeadDialogOpen(true);
       return;
     }
 
-    // Execute the move
-    console.log("Executing move:", { itemId: draggableId, itemType: item.type, fromStage, toStage, companyName: item.company });
-    moveItemMutation.mutate({
-      itemId: draggableId,
-      itemType: item.type,
-      fromStage,
-      toStage,
-      companyName: item.company,
+    // Prospect → Proposal Sent: Open ProspectActionDialog with proposal tab
+    if (fromStage === "prospect" && toStage === "proposal_sent") {
+      setSelectedItem(item);
+      setInitialDialogTab("proposal");
+      setProspectDialogOpen(true);
+      return;
+    }
+
+    // Prospect → Won: Open ProspectActionDialog with won tab
+    if (fromStage === "prospect" && toStage === "won") {
+      setSelectedItem(item);
+      setInitialDialogTab("won");
+      setProspectDialogOpen(true);
+      return;
+    }
+
+    // Prospect → Lost: Open ProspectActionDialog with lost tab
+    if (fromStage === "prospect" && toStage === "lost") {
+      setSelectedItem(item);
+      setInitialDialogTab("lost");
+      setProspectDialogOpen(true);
+      return;
+    }
+
+    // Proposal Sent → Won: Open ProspectActionDialog with won tab
+    if (fromStage === "proposal_sent" && toStage === "won") {
+      setSelectedItem(item);
+      setInitialDialogTab("won");
+      setProspectDialogOpen(true);
+      return;
+    }
+
+    // Proposal Sent → Lost: Open ProspectActionDialog with lost tab
+    if (fromStage === "proposal_sent" && toStage === "lost") {
+      setSelectedItem(item);
+      setInitialDialogTab("lost");
+      setProspectDialogOpen(true);
+      return;
+    }
+
+    // Invalid transition
+    toast({
+      title: "Invalid move",
+      description: `Cannot move from ${stageNames[fromStage]} to ${stageNames[toStage]}. Items can only move forward in the pipeline.`,
+      variant: "destructive",
     });
   };
 
@@ -595,13 +632,21 @@ export default function Pipeline() {
       />
       <LeadActionDialog
         open={leadDialogOpen}
-        onOpenChange={setLeadDialogOpen}
+        onOpenChange={(open) => {
+          setLeadDialogOpen(open);
+          if (!open) setInitialDialogTab(undefined);
+        }}
         item={selectedItem}
+        initialTab={initialDialogTab}
       />
       <ProspectActionDialog
         open={prospectDialogOpen}
-        onOpenChange={setProspectDialogOpen}
+        onOpenChange={(open) => {
+          setProspectDialogOpen(open);
+          if (!open) setInitialDialogTab(undefined);
+        }}
         item={selectedItem}
+        initialTab={initialDialogTab}
       />
     </div>
   );

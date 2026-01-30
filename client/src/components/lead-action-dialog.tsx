@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -51,12 +51,20 @@ interface LeadActionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item: any;
+  initialTab?: string;
 }
 
-export function LeadActionDialog({ open, onOpenChange, item }: LeadActionDialogProps) {
+export function LeadActionDialog({ open, onOpenChange, item, initialTab }: LeadActionDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("convert");
+  const [activeTab, setActiveTab] = useState(initialTab || "convert");
+
+  // Update active tab when initialTab changes (e.g., from drag-and-drop)
+  useEffect(() => {
+    if (open && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   const { data: lossReasons = [] } = useQuery<LossReason[]>({
     queryKey: ["/api/loss-reasons"],

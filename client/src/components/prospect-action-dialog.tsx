@@ -54,12 +54,20 @@ interface ProspectActionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   item: any;
+  initialTab?: string;
 }
 
-export function ProspectActionDialog({ open, onOpenChange, item }: ProspectActionDialogProps) {
+export function ProspectActionDialog({ open, onOpenChange, item, initialTab }: ProspectActionDialogProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("proposal");
+  const [activeTab, setActiveTab] = useState(initialTab || "proposal");
+
+  // Update active tab when initialTab changes (e.g., from drag-and-drop)
+  useEffect(() => {
+    if (open && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [open, initialTab]);
 
   const { data: lossReasons = [] } = useQuery<LossReason[]>({
     queryKey: ["/api/loss-reasons"],
