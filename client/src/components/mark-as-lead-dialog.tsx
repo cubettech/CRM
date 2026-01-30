@@ -85,7 +85,7 @@ export function MarkAsLeadDialog({ open, onOpenChange, contact }: MarkAsLeadDial
     mutationFn: async (data: MarkAsLeadFormValues) => {
       return apiRequest("PATCH", `/api/contacts/${contact?.id}`, {
         isLead: true,
-        leadStatus: "new",
+        leadStatus: "active",
         pipelineStage: "lead",
         ...data,
       });

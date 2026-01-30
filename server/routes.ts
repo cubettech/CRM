@@ -193,6 +193,7 @@ export async function registerRoutes(
 
       res.json(contact);
     } catch (error) {
+      console.error("Failed to update contact:", error);
       res.status(500).json({ message: "Failed to update contact" });
     }
   });
