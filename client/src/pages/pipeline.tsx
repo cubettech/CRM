@@ -284,39 +284,26 @@ export default function Pipeline() {
 
   // Mutation to move items between stages
   const moveItemMutation = useMutation({
-    mutationFn: async ({ itemId, itemType, fromStage, toStage }: { 
+    mutationFn: async ({ itemId, itemType, fromStage, toStage, companyName }: { 
       itemId: string; 
       itemType: string; 
       fromStage: string; 
       toStage: string;
+      companyName?: string;
     }) => {
       // Determine the appropriate lifecycle endpoint based on the transition
       if (fromStage === "lead" && toStage === "prospect") {
-        // Convert lead to prospect
+        // Convert lead to prospect - requires company name
         const res = await apiRequest("POST", "/api/lifecycle/convert-to-prospect", {
           contactId: itemId,
-          estimatedValue: 0,
+          companyName: companyName || "Unknown Company",
+          estimatedValue: "0",
         });
         return res.json();
       } else if (toStage === "proposal_sent") {
-        // Mark as proposal sent
+        // Mark as proposal sent - prospectId is the prospect's ID, not the contact ID
         const res = await apiRequest("POST", "/api/lifecycle/mark-proposal-sent", {
           prospectId: itemId,
-        });
-        return res.json();
-      } else if (toStage === "won") {
-        // Mark as won
-        const res = await apiRequest("POST", "/api/lifecycle/mark-won", {
-          prospectId: itemId,
-          dealValue: 0,
-        });
-        return res.json();
-      } else if (toStage === "lost") {
-        // Mark as lost - requires a reason, so we'll use a default one
-        const res = await apiRequest("POST", "/api/lifecycle/mark-lost", {
-          prospectId: itemId,
-          lossReasonId: null,
-          notes: "Moved to Lost via drag and drop",
         });
         return res.json();
       } else {
@@ -340,12 +327,18 @@ export default function Pipeline() {
 
   const handleDragEnd = (result: DropResult) => {
     const { destination, source, draggableId } = result;
+    
+    console.log("Drag ended:", { destination, source, draggableId });
 
     // Dropped outside a droppable area
-    if (!destination) return;
+    if (!destination) {
+      console.log("No destination, ignoring");
+      return;
+    }
 
     // Dropped in the same column - just ignore (no reordering within column)
     if (destination.droppableId === source.droppableId) {
+      console.log("Same column, ignoring");
       return;
     }
 
@@ -357,8 +350,15 @@ export default function Pipeline() {
       ...(pipelineData?.won || []),
       ...(pipelineData?.lost || []),
     ];
+    console.log("All items:", allItems.map(i => ({ id: i.id, name: i.name })));
+    
     const item = allItems.find(i => i.id === draggableId);
-    if (!item) return;
+    console.log("Found item:", item);
+    
+    if (!item) {
+      console.log("Item not found, ignoring");
+      return;
+    }
 
     const fromStage = source.droppableId;
     const toStage = destination.droppableId;
@@ -400,11 +400,13 @@ export default function Pipeline() {
     }
 
     // Execute the move
+    console.log("Executing move:", { itemId: draggableId, itemType: item.type, fromStage, toStage, companyName: item.company });
     moveItemMutation.mutate({
       itemId: draggableId,
       itemType: item.type,
       fromStage,
       toStage,
+      companyName: item.company,
     });
   };
 
