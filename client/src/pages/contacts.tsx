@@ -36,6 +36,7 @@ import { formatDistanceToNow } from "date-fns";
 import type { Contact } from "@shared/schema";
 import { ContactDialog } from "@/components/contact-dialog";
 import { ActivityDialog } from "@/components/activity-dialog";
+import { ContactProfileSheet } from "@/components/contact-profile-sheet";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -45,6 +46,8 @@ export default function Contacts() {
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [activityDialogOpen, setActivityDialogOpen] = useState(false);
   const [activityContactId, setActivityContactId] = useState<string | null>(null);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [profileContactId, setProfileContactId] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -98,6 +101,11 @@ export default function Contacts() {
   const handleAddActivity = (contactId: string) => {
     setActivityContactId(contactId);
     setActivityDialogOpen(true);
+  };
+
+  const handleViewProfile = (contactId: string) => {
+    setProfileContactId(contactId);
+    setProfileSheetOpen(true);
   };
 
   return (
@@ -161,7 +169,12 @@ export default function Contacts() {
               </TableHeader>
               <TableBody>
                 {filteredContacts.map((contact) => (
-                  <TableRow key={contact.id} data-testid={`contact-row-${contact.id}`}>
+                  <TableRow 
+                    key={contact.id} 
+                    data-testid={`contact-row-${contact.id}`}
+                    className="cursor-pointer"
+                    onClick={() => handleViewProfile(contact.id)}
+                  >
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar className="w-9 h-9">
@@ -210,7 +223,7 @@ export default function Contacts() {
                         addSuffix: true,
                       })}
                     </TableCell>
-                    <TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button
@@ -258,6 +271,12 @@ export default function Contacts() {
         open={activityDialogOpen}
         onOpenChange={setActivityDialogOpen}
         preselectedContactId={activityContactId}
+      />
+
+      <ContactProfileSheet
+        open={profileSheetOpen}
+        onOpenChange={setProfileSheetOpen}
+        contactId={profileContactId}
       />
     </div>
   );

@@ -34,6 +34,8 @@ import {
   type InsertCustomField,
   type CustomFieldValue,
   type InsertCustomFieldValue,
+  type ProspectContact,
+  type DealContact,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -90,6 +92,13 @@ export interface IStorage {
   deleteCustomField(id: string): Promise<void>;
   getCustomFieldValues(entityId: string): Promise<CustomFieldValue[]>;
   setCustomFieldValue(data: InsertCustomFieldValue): Promise<CustomFieldValue>;
+
+  // Prospect/Deal Contacts
+  getProspectContactsByContactId(contactId: string): Promise<ProspectContact[]>;
+  getDealContactsByContactId(contactId: string): Promise<DealContact[]>;
+
+  // Lead Sources (single item)
+  getLeadSource(id: string): Promise<LeadSource | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -337,6 +346,21 @@ export class DatabaseStorage implements IStorage {
     
     const [value] = await db.insert(customFieldValues).values(data).returning();
     return value;
+  }
+
+  // Prospect/Deal Contacts
+  async getProspectContactsByContactId(contactId: string): Promise<ProspectContact[]> {
+    return db.select().from(prospectContacts).where(eq(prospectContacts.contactId, contactId));
+  }
+
+  async getDealContactsByContactId(contactId: string): Promise<DealContact[]> {
+    return db.select().from(dealContacts).where(eq(dealContacts.contactId, contactId));
+  }
+
+  // Lead Source (single item)
+  async getLeadSource(id: string): Promise<LeadSource | undefined> {
+    const [source] = await db.select().from(leadSources).where(eq(leadSources.id, id));
+    return source;
   }
 }
 

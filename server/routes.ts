@@ -47,6 +47,58 @@ export async function registerRoutes(
     }
   });
 
+  // Get contact profile with related data
+  app.get("/api/contacts/:id/profile", isAuthenticated, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const contact = await storage.getContact(id);
+      if (!contact) {
+        return res.status(404).json({ message: "Contact not found" });
+      }
+
+      // Get activities for this contact
+      const allActivities = await storage.getActivities();
+      const activities = allActivities.filter(a => a.contactId === id);
+
+      // Get prospects linked to this contact
+      const prospectContacts = await storage.getProspectContactsByContactId(id);
+      const prospects = await Promise.all(
+        prospectContacts.map(pc => storage.getProspect(pc.prospectId))
+      );
+      const validProspects = prospects.filter(Boolean);
+
+      // Get deals linked to this contact
+      const dealContacts = await storage.getDealContactsByContactId(id);
+      const deals = await Promise.all(
+        dealContacts.map(dc => storage.getDeal(dc.dealId))
+      );
+      const validDeals = deals.filter(Boolean);
+
+      // Get lead source if exists
+      let leadSource = null;
+      if (contact.leadSourceId) {
+        leadSource = await storage.getLeadSource(contact.leadSourceId);
+      }
+
+      // Get lead owner if exists
+      let leadOwner = null;
+      if (contact.leadOwnerId) {
+        leadOwner = await storage.getUser(contact.leadOwnerId);
+      }
+
+      res.json({
+        contact,
+        activities,
+        prospects: validProspects,
+        deals: validDeals,
+        leadSource,
+        leadOwner,
+      });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch contact profile" });
+    }
+  });
+
   app.post("/api/contacts", isAuthenticated, async (req: any, res) => {
     try {
       const userId = (req.user as any)?.id;
