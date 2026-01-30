@@ -211,21 +211,43 @@ export function ActivityDialog({
               )}
             />
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="activityDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Activity Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} data-testid="input-activity-date" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <FormField
+              control={form.control}
+              name="activityDate"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Activity Date</FormLabel>
+                  <FormControl>
+                    <Input type="date" {...field} data-testid="input-activity-date" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
+            <FormField
+              control={form.control}
+              name="isNextAction"
+              render={({ field }) => (
+                <FormItem className="flex items-center gap-2">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={(checked) => {
+                        field.onChange(checked);
+                        if (!checked) {
+                          form.setValue("dueDate", "");
+                        }
+                      }}
+                      data-testid="checkbox-next-action"
+                    />
+                  </FormControl>
+                  <FormLabel className="!mt-0">Mark as action item</FormLabel>
+                </FormItem>
+              )}
+            />
+
+            {form.watch("isNextAction") && (
               <FormField
                 control={form.control}
                 name="dueDate"
@@ -239,24 +261,7 @@ export function ActivityDialog({
                   </FormItem>
                 )}
               />
-            </div>
-
-            <FormField
-              control={form.control}
-              name="isNextAction"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-2">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                      data-testid="checkbox-next-action"
-                    />
-                  </FormControl>
-                  <FormLabel className="!mt-0">Mark as next action</FormLabel>
-                </FormItem>
-              )}
-            />
+            )}
 
             <DialogFooter>
               <Button
