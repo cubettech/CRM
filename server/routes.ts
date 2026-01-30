@@ -9,6 +9,7 @@ import {
   insertActivitySchema,
   insertLeadSourceSchema,
   insertLossReasonSchema,
+  insertRoleDefinitionSchema,
   markAsLeadSchema,
   convertToProspectSchema,
   markLostSchema,
@@ -360,6 +361,57 @@ export async function registerRoutes(
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ message: "Failed to delete loss reason" });
+    }
+  });
+
+  // Role Definitions API (Admin only)
+  app.get("/api/role-definitions", isAuthenticated, async (req, res) => {
+    try {
+      const roles = await storage.getRoleDefinitions();
+      res.json(roles);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch role definitions" });
+    }
+  });
+
+  app.post("/api/role-definitions", isAuthenticated, requireRole(["admin"]), async (req, res) => {
+    try {
+      const data = insertRoleDefinitionSchema.parse(req.body);
+      const role = await storage.createRoleDefinition(data);
+      res.status(201).json(role);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to create role definition" });
+    }
+  });
+
+  app.patch("/api/role-definitions/:id", isAuthenticated, requireRole(["admin"]), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const existingRole = await storage.getRoleDefinition(id);
+      if (existingRole?.isSystem) {
+        return res.status(400).json({ message: "Cannot modify system roles" });
+      }
+      const role = await storage.updateRoleDefinition(id, req.body);
+      res.json(role);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to update role definition" });
+    }
+  });
+
+  app.delete("/api/role-definitions/:id", isAuthenticated, requireRole(["admin"]), async (req, res) => {
+    try {
+      const { id } = req.params;
+      const existingRole = await storage.getRoleDefinition(id);
+      if (existingRole?.isSystem) {
+        return res.status(400).json({ message: "Cannot delete system roles" });
+      }
+      await storage.deleteRoleDefinition(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete role definition" });
     }
   });
 

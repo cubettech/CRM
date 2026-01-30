@@ -15,6 +15,7 @@ import {
   customFields,
   customFieldValues,
   users,
+  roleDefinitions,
   type Contact,
   type InsertContact,
   type Prospect,
@@ -38,6 +39,8 @@ import {
   type ProspectContact,
   type DealContact,
   type User,
+  type RoleDefinition,
+  type InsertRoleDefinition,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -104,6 +107,13 @@ export interface IStorage {
 
   // Users
   getUser(id: string): Promise<User | undefined>;
+
+  // Role Definitions
+  getRoleDefinitions(): Promise<RoleDefinition[]>;
+  getRoleDefinition(id: string): Promise<RoleDefinition | undefined>;
+  createRoleDefinition(data: InsertRoleDefinition): Promise<RoleDefinition>;
+  updateRoleDefinition(id: string, data: Partial<InsertRoleDefinition>): Promise<RoleDefinition | undefined>;
+  deleteRoleDefinition(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -372,6 +382,30 @@ export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
+  }
+
+  // Role Definitions
+  async getRoleDefinitions(): Promise<RoleDefinition[]> {
+    return db.select().from(roleDefinitions).orderBy(roleDefinitions.displayName);
+  }
+
+  async getRoleDefinition(id: string): Promise<RoleDefinition | undefined> {
+    const [role] = await db.select().from(roleDefinitions).where(eq(roleDefinitions.id, id));
+    return role;
+  }
+
+  async createRoleDefinition(data: InsertRoleDefinition): Promise<RoleDefinition> {
+    const [role] = await db.insert(roleDefinitions).values(data).returning();
+    return role;
+  }
+
+  async updateRoleDefinition(id: string, data: Partial<InsertRoleDefinition>): Promise<RoleDefinition | undefined> {
+    const [role] = await db.update(roleDefinitions).set(data).where(eq(roleDefinitions.id, id)).returning();
+    return role;
+  }
+
+  async deleteRoleDefinition(id: string): Promise<void> {
+    await db.delete(roleDefinitions).where(eq(roleDefinitions.id, id));
   }
 }
 
