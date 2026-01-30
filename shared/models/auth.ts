@@ -1,8 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, jsonb, pgTable, pgEnum, timestamp, varchar, boolean } from "drizzle-orm/pg-core";
-
-// User role enum
-export const userRoleEnum = pgEnum("user_role", ["admin", "manager", "sales_rep"]);
+import { index, jsonb, pgTable, timestamp, varchar, boolean } from "drizzle-orm/pg-core";
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -17,6 +14,7 @@ export const sessions = pgTable(
 );
 
 // User storage table for email/password authentication.
+// Note: role is varchar to allow dynamic role names from role_definitions table
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: varchar("email").unique().notNull(),
@@ -24,7 +22,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  role: userRoleEnum("role").default("sales_rep").notNull(),
+  role: varchar("role").default("sales_rep").notNull(),
   isActive: boolean("is_active").default(true).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -32,4 +30,4 @@ export const users = pgTable("users", {
 
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
-export type UserRole = "admin" | "manager" | "sales_rep";
+export type UserRole = string;

@@ -374,7 +374,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/role-definitions", isAuthenticated, requireRole(["admin"]), async (req, res) => {
+  app.post("/api/role-definitions", isAuthenticated, requireRole("admin"), async (req, res) => {
     try {
       const data = insertRoleDefinitionSchema.parse(req.body);
       const role = await storage.createRoleDefinition(data);
@@ -387,7 +387,7 @@ export async function registerRoutes(
     }
   });
 
-  app.patch("/api/role-definitions/:id", isAuthenticated, requireRole(["admin"]), async (req, res) => {
+  app.patch("/api/role-definitions/:id", isAuthenticated, requireRole("admin"), async (req, res) => {
     try {
       const { id } = req.params;
       const existingRole = await storage.getRoleDefinition(id);
@@ -401,7 +401,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/role-definitions/:id", isAuthenticated, requireRole(["admin"]), async (req, res) => {
+  app.delete("/api/role-definitions/:id", isAuthenticated, requireRole("admin"), async (req, res) => {
     try {
       const { id } = req.params;
       const existingRole = await storage.getRoleDefinition(id);

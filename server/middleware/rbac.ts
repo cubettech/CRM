@@ -3,8 +3,6 @@ import { db } from "../db";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
 
-type RoleType = "admin" | "manager" | "sales_rep";
-
 declare global {
   namespace Express {
     interface User {
@@ -12,7 +10,7 @@ declare global {
       email: string;
       firstName?: string | null;
       lastName?: string | null;
-      role: RoleType;
+      role: string;
       profileImageUrl?: string | null;
     }
   }
@@ -28,7 +26,7 @@ export async function attachUserRole(req: Request, res: Response, next: NextFunc
         .limit(1);
       
       if (user) {
-        req.user.role = user.role as RoleType;
+        req.user.role = user.role;
       }
     } catch (error) {
       console.error("Error fetching user role:", error);
@@ -37,7 +35,7 @@ export async function attachUserRole(req: Request, res: Response, next: NextFunc
   next();
 }
 
-export function requireRole(...allowedRoles: RoleType[]) {
+export function requireRole(...allowedRoles: string[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
     if (!req.isAuthenticated || !req.isAuthenticated()) {
       return res.status(401).json({ message: "Unauthorized" });
@@ -63,11 +61,11 @@ export function requireRole(...allowedRoles: RoleType[]) {
         return res.status(403).json({ message: "Account is disabled" });
       }
 
-      if (!allowedRoles.includes(user.role as RoleType)) {
+      if (!allowedRoles.includes(user.role)) {
         return res.status(403).json({ message: "Access denied. Insufficient permissions." });
       }
 
-      (req.user as any).role = user.role as RoleType;
+      (req.user as any).role = user.role;
       next();
     } catch (error) {
       console.error("Error checking user role:", error);
