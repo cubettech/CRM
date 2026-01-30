@@ -14,6 +14,7 @@ import {
   attachments,
   customFields,
   customFieldValues,
+  users,
   type Contact,
   type InsertContact,
   type Prospect,
@@ -36,6 +37,7 @@ import {
   type InsertCustomFieldValue,
   type ProspectContact,
   type DealContact,
+  type User,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -99,6 +101,9 @@ export interface IStorage {
 
   // Lead Sources (single item)
   getLeadSource(id: string): Promise<LeadSource | undefined>;
+
+  // Users
+  getUser(id: string): Promise<User | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -361,6 +366,12 @@ export class DatabaseStorage implements IStorage {
   async getLeadSource(id: string): Promise<LeadSource | undefined> {
     const [source] = await db.select().from(leadSources).where(eq(leadSources.id, id));
     return source;
+  }
+
+  // Users
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
   }
 }
 
