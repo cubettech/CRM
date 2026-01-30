@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import {
   Table,
   TableBody,
@@ -23,18 +23,54 @@ import {
 } from "@/components/ui/select";
 import { Search, UserCheck, Clock, Building2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import type { Contact } from "@shared/schema";
+import type { Contact, User } from "@shared/schema";
 import { LeadActionDialog } from "@/components/lead-action-dialog";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Leads() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<any>(null);
+  const { toast } = useToast();
 
   const { data: contacts = [], isLoading } = useQuery<Contact[]>({
     queryKey: ["/api/contacts"],
   });
+  
+  const { data: users = [] } = useQuery<User[]>({
+    queryKey: ["/api/admin/users"],
+  });
+  
+  // Mutation to update lead fields
+  const updateLeadMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Contact> }) => {
+      const res = await apiRequest("PATCH", `/api/contacts/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      toast({ title: "Lead updated successfully" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Failed to update lead", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const handleStatusChange = (leadId: string, newStatus: "active" | "nurturing" | "lost") => {
+    updateLeadMutation.mutate({ id: leadId, data: { leadStatus: newStatus } });
+  };
+
+  const handleOwnerChange = (leadId: string, newOwnerId: string) => {
+    updateLeadMutation.mutate({ id: leadId, data: { leadOwnerId: newOwnerId } });
+  };
+
+  const getOwnerName = (ownerId: string | null) => {
+    if (!ownerId) return "Unassigned";
+    const owner = users.find((u) => u.id === ownerId);
+    return owner ? `${owner.firstName} ${owner.lastName}` : "Unknown";
+  };
   
   // Filter to only show leads
   const leads = contacts.filter((c) => c.isLead);
@@ -191,6 +227,7 @@ export default function Leads() {
                   <TableHead>Lead</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead>Interest</TableHead>
+                  <TableHead>Lead Owner</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Age in Stage</TableHead>
                 </TableRow>
@@ -233,7 +270,52 @@ export default function Leads() {
                         <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
-                    <TableCell>{getStatusBadge(lead.leadStatus)}</TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Select 
+                        value={lead.leadOwnerId || ""} 
+                        onValueChange={(value) => handleOwnerChange(lead.id, value)}
+                      >
+                        <SelectTrigger 
+                          className="w-36" 
+                          data-testid={`select-lead-owner-${lead.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <SelectValue placeholder="Select owner">
+                            {getOwnerName(lead.leadOwnerId)}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          {users.filter(u => u.isActive).map((user) => (
+                            <SelectItem key={user.id} value={user.id}>
+                              {user.firstName} {user.lastName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Select 
+                        value={lead.leadStatus || "active"} 
+                        onValueChange={(value) => handleStatusChange(lead.id, value as "active" | "nurturing" | "lost")}
+                      >
+                        <SelectTrigger 
+                          className="w-28" 
+                          data-testid={`select-lead-status-${lead.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <SelectValue>
+                            {lead.leadStatus === "active" ? "Active" : 
+                             lead.leadStatus === "nurturing" ? "Nurturing" : 
+                             lead.leadStatus === "lost" ? "Lost" : "New"}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="nurturing">Nurturing</SelectItem>
+                          <SelectItem value="lost">Lost</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {lead.stageEnteredAt
                         ? formatDistanceToNow(new Date(lead.stageEnteredAt))
