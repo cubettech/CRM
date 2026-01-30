@@ -49,6 +49,7 @@ const secondaryNavItems = [
 
 const adminNavItems = [
   { title: "User Management", url: "/admin/users", icon: UserCog },
+  { title: "Manage User Roles", url: "/admin/roles", icon: Shield },
 ];
 
 export function AppSidebar() {

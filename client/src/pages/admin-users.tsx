@@ -46,14 +46,14 @@ import { z } from "zod";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Search, Plus, Users, Shield, UserCog, Edit2 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import type { User } from "@shared/schema";
+import type { User, RoleDefinition } from "@shared/schema";
 
 const createUserFormSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
-  role: z.enum(["admin", "manager", "sales_rep"]),
+  role: z.string().min(1, "Role is required"),
   isActive: z.boolean(),
 });
 
@@ -62,7 +62,7 @@ const updateUserFormSchema = z.object({
   password: z.string().optional(),
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
-  role: z.enum(["admin", "manager", "sales_rep"]),
+  role: z.string().min(1, "Role is required"),
   isActive: z.boolean(),
 });
 
@@ -94,7 +94,15 @@ export default function AdminUsers() {
     enabled: isAdmin, // Only fetch if admin
   });
 
+  const { data: roleDefinitions = [] } = useQuery<RoleDefinition[]>({
+    queryKey: ["/api/role-definitions"],
+    enabled: isAdmin,
+  });
+
+  const activeRoles = roleDefinitions.filter(r => r.isActive);
+
   const formKey = selectedUser ? `edit-${selectedUser.id}` : "create-new";
+  const defaultRole = activeRoles.length > 0 ? activeRoles[activeRoles.length - 1]?.name : "sales_rep";
   
   const form = useForm<UserFormValues>({
     resolver: zodResolver(selectedUser ? updateUserFormSchema : createUserFormSchema),
@@ -103,7 +111,7 @@ export default function AdminUsers() {
       password: "",
       firstName: "",
       lastName: "",
-      role: "sales_rep",
+      role: defaultRole,
       isActive: true,
     },
     key: formKey,
@@ -181,7 +189,7 @@ export default function AdminUsers() {
         password: "",
         firstName: user.firstName || "",
         lastName: user.lastName || "",
-        role: (user.role as "admin" | "manager" | "sales_rep") || "sales_rep",
+        role: user.role || defaultRole,
         isActive: user.isActive ?? true,
       });
     } else {
@@ -191,7 +199,7 @@ export default function AdminUsers() {
         password: "",
         firstName: "",
         lastName: "",
-        role: "sales_rep",
+        role: defaultRole,
         isActive: true,
       });
     }
@@ -206,29 +214,30 @@ export default function AdminUsers() {
     }
   };
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case "admin":
-        return (
-          <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-            <Shield className="w-3 h-3 mr-1" />
-            Admin
-          </Badge>
-        );
-      case "manager":
-        return (
-          <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400">
-            <UserCog className="w-3 h-3 mr-1" />
-            Manager
-          </Badge>
-        );
-      default:
-        return (
-          <Badge variant="secondary">
-            Sales Rep
-          </Badge>
-        );
+  const getRoleColorClasses = (color: string) => {
+    const colorMap: Record<string, string> = {
+      blue: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400",
+      green: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
+      red: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400",
+      purple: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400",
+      orange: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400",
+      yellow: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400",
+      pink: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400",
+      gray: "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200",
+    };
+    return colorMap[color] || colorMap.gray;
+  };
+
+  const getRoleBadge = (roleName: string) => {
+    const roleDef = roleDefinitions.find(r => r.name === roleName);
+    if (roleDef) {
+      return (
+        <Badge className={getRoleColorClasses(roleDef.color || "gray")}>
+          {roleDef.displayName}
+        </Badge>
+      );
     }
+    return <Badge variant="secondary">{roleName}</Badge>;
   };
 
   const getInitials = (firstName?: string | null, lastName?: string | null) => {
@@ -399,24 +408,13 @@ export default function AdminUsers() {
                           <SelectValue>{getRoleBadge(user.role)}</SelectValue>
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="admin">
-                            <div className="flex items-center gap-2">
-                              <Shield className="w-3 h-3 text-red-500" />
-                              Admin
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="manager">
-                            <div className="flex items-center gap-2">
-                              <UserCog className="w-3 h-3 text-purple-500" />
-                              Manager
-                            </div>
-                          </SelectItem>
-                          <SelectItem value="sales_rep">
-                            <div className="flex items-center gap-2">
-                              <Users className="w-3 h-3 text-gray-500" />
-                              Sales Rep
-                            </div>
-                          </SelectItem>
+                          {activeRoles.map((role) => (
+                            <SelectItem key={role.id} value={role.name}>
+                              <Badge className={`${getRoleColorClasses(role.color || "gray")} text-xs`}>
+                                {role.displayName}
+                              </Badge>
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </TableCell>
@@ -551,9 +549,11 @@ export default function AdminUsers() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem value="manager">Manager</SelectItem>
-                        <SelectItem value="sales_rep">Sales Rep</SelectItem>
+                        {activeRoles.map((role) => (
+                          <SelectItem key={role.id} value={role.name}>
+                            {role.displayName}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

@@ -22,6 +22,7 @@ import Activities from "@/pages/activities";
 import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
 import AdminUsers from "@/pages/admin-users";
+import AdminRoles from "@/pages/admin-roles";
 import AuditLog from "@/pages/audit-log";
 
 function AuthenticatedRouter() {
@@ -37,6 +38,7 @@ function AuthenticatedRouter() {
       <Route path="/settings" component={Settings} />
       <Route path="/audit-log" component={AuditLog} />
       <Route path="/admin/users" component={AdminUsers} />
+      <Route path="/admin/roles" component={AdminRoles} />
       <Route component={NotFound} />
     </Switch>
   );
