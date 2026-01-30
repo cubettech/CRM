@@ -50,6 +50,17 @@ export const lossReasons = pgTable("loss_reasons", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+export const roleDefinitions = pgTable("role_definitions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name", { length: 100 }).notNull().unique(),
+  displayName: varchar("display_name", { length: 100 }).notNull(),
+  description: text("description"),
+  color: varchar("color", { length: 50 }).default("gray"),
+  isSystem: boolean("is_system").default(false).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const userRoles = pgTable("user_roles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
@@ -194,6 +205,7 @@ export const insertCustomFieldSchema = createInsertSchema(customFields).omit({ i
 export const insertCustomFieldValueSchema = createInsertSchema(customFieldValues).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertLeadSourceSchema = createInsertSchema(leadSources).omit({ id: true, createdAt: true });
 export const insertLossReasonSchema = createInsertSchema(lossReasons).omit({ id: true, createdAt: true });
+export const insertRoleDefinitionSchema = createInsertSchema(roleDefinitions).omit({ id: true, createdAt: true });
 export const insertUserRoleSchema = createInsertSchema(userRoles).omit({ id: true, createdAt: true });
 export const insertContactSchema = createInsertSchema(contacts).omit({ id: true, createdAt: true, updatedAt: true });
 export const insertProspectSchema = createInsertSchema(prospects).omit({ id: true, createdAt: true, updatedAt: true });
@@ -212,6 +224,8 @@ export type InsertLeadSource = z.infer<typeof insertLeadSourceSchema>;
 export type LeadSource = typeof leadSources.$inferSelect;
 export type InsertLossReason = z.infer<typeof insertLossReasonSchema>;
 export type LossReason = typeof lossReasons.$inferSelect;
+export type InsertRoleDefinition = z.infer<typeof insertRoleDefinitionSchema>;
+export type RoleDefinition = typeof roleDefinitions.$inferSelect;
 export type InsertUserRole = z.infer<typeof insertUserRoleSchema>;
 export type UserRole = typeof userRoles.$inferSelect;
 export type InsertContact = z.infer<typeof insertContactSchema>;
