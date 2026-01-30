@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { DragDropContext, Droppable, Draggable, DropResult } from "@hello-pangea/dnd";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,12 +27,15 @@ import {
   MoreHorizontal,
   Plus,
   TrendingUp,
+  GripVertical,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import type { Contact, Prospect, Deal } from "@shared/schema";
 import { ContactDialog } from "@/components/contact-dialog";
 import { LeadActionDialog } from "@/components/lead-action-dialog";
 import { ProspectActionDialog } from "@/components/prospect-action-dialog";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface PipelineStats {
   leads: number;
@@ -94,7 +98,15 @@ const stageConfig = [
   },
 ];
 
-function PipelineCard({ item, onClick }: { item: PipelineItem; onClick: () => void }) {
+function PipelineCard({ 
+  item, 
+  onClick,
+  isDragging 
+}: { 
+  item: PipelineItem; 
+  onClick: () => void;
+  isDragging?: boolean;
+}) {
   const isStale = item.lastActivityAt && 
     new Date().getTime() - new Date(item.lastActivityAt).getTime() > 7 * 24 * 60 * 60 * 1000;
 
@@ -107,12 +119,15 @@ function PipelineCard({ item, onClick }: { item: PipelineItem; onClick: () => vo
 
   return (
     <div 
-      className="pipeline-card group"
+      className={`pipeline-card group ${isDragging ? 'shadow-lg ring-2 ring-primary/50' : ''}`}
       onClick={onClick}
       data-testid={`pipeline-card-${item.id}`}
     >
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 min-w-0">
+          <div className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground">
+            <GripVertical className="w-4 h-4" />
+          </div>
           <Avatar className="w-8 h-8 shrink-0">
             <AvatarFallback className="text-xs">{getInitials(item.name)}</AvatarFallback>
           </Avatar>
@@ -203,25 +218,46 @@ function PipelineColumn({
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-2 pr-1">
-        {isLoading ? (
-          Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 rounded-md" />
-          ))
-        ) : items.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground text-sm">
-            No items in this stage
+      <Droppable droppableId={stage.key}>
+        {(provided, snapshot) => (
+          <div 
+            ref={provided.innerRef}
+            {...provided.droppableProps}
+            className={`flex-1 overflow-y-auto space-y-2 pr-1 min-h-[200px] rounded-md transition-colors ${
+              snapshot.isDraggingOver ? 'bg-primary/5 ring-2 ring-primary/20' : ''
+            }`}
+          >
+            {isLoading ? (
+              Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-24 rounded-md" />
+              ))
+            ) : items.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground text-sm">
+                No items in this stage
+              </div>
+            ) : (
+              items.map((item, index) => (
+                <Draggable key={item.id} draggableId={item.id} index={index}>
+                  {(provided, snapshot) => (
+                    <div
+                      ref={provided.innerRef}
+                      {...provided.draggableProps}
+                      {...provided.dragHandleProps}
+                    >
+                      <PipelineCard 
+                        item={item} 
+                        onClick={() => onItemClick(item)}
+                        isDragging={snapshot.isDragging}
+                      />
+                    </div>
+                  )}
+                </Draggable>
+              ))
+            )}
+            {provided.placeholder}
           </div>
-        ) : (
-          items.map((item) => (
-            <PipelineCard 
-              key={item.id} 
-              item={item} 
-              onClick={() => onItemClick(item)}
-            />
-          ))
         )}
-      </div>
+      </Droppable>
     </div>
   );
 }
@@ -233,6 +269,7 @@ export default function Pipeline() {
   const [leadDialogOpen, setLeadDialogOpen] = useState(false);
   const [prospectDialogOpen, setProspectDialogOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<PipelineItem | null>(null);
+  const { toast } = useToast();
 
   const { data: pipelineData, isLoading } = useQuery<{
     stats: PipelineStats;
@@ -244,6 +281,132 @@ export default function Pipeline() {
   }>({
     queryKey: ["/api/pipeline"],
   });
+
+  // Mutation to move items between stages
+  const moveItemMutation = useMutation({
+    mutationFn: async ({ itemId, itemType, fromStage, toStage }: { 
+      itemId: string; 
+      itemType: string; 
+      fromStage: string; 
+      toStage: string;
+    }) => {
+      // Determine the appropriate lifecycle endpoint based on the transition
+      if (fromStage === "lead" && toStage === "prospect") {
+        // Convert lead to prospect
+        const res = await apiRequest("POST", "/api/lifecycle/convert-to-prospect", {
+          contactId: itemId,
+          estimatedValue: 0,
+        });
+        return res.json();
+      } else if (toStage === "proposal_sent") {
+        // Mark as proposal sent
+        const res = await apiRequest("POST", "/api/lifecycle/mark-proposal-sent", {
+          prospectId: itemId,
+        });
+        return res.json();
+      } else if (toStage === "won") {
+        // Mark as won
+        const res = await apiRequest("POST", "/api/lifecycle/mark-won", {
+          prospectId: itemId,
+          dealValue: 0,
+        });
+        return res.json();
+      } else if (toStage === "lost") {
+        // Mark as lost - requires a reason, so we'll use a default one
+        const res = await apiRequest("POST", "/api/lifecycle/mark-lost", {
+          prospectId: itemId,
+          lossReasonId: null,
+          notes: "Moved to Lost via drag and drop",
+        });
+        return res.json();
+      } else {
+        throw new Error(`Invalid stage transition from ${fromStage} to ${toStage}`);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/prospects"] });
+      toast({ title: "Item moved successfully" });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Failed to move item", 
+        description: error.message || "Invalid stage transition",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleDragEnd = (result: DropResult) => {
+    const { destination, source, draggableId } = result;
+
+    // Dropped outside a droppable area
+    if (!destination) return;
+
+    // Dropped in the same column - just ignore (no reordering within column)
+    if (destination.droppableId === source.droppableId) {
+      return;
+    }
+
+    // Find the item being dragged
+    const allItems = [
+      ...(pipelineData?.leads || []),
+      ...(pipelineData?.prospects || []),
+      ...(pipelineData?.proposalSent || []),
+      ...(pipelineData?.won || []),
+      ...(pipelineData?.lost || []),
+    ];
+    const item = allItems.find(i => i.id === draggableId);
+    if (!item) return;
+
+    const fromStage = source.droppableId;
+    const toStage = destination.droppableId;
+
+    // Validate allowed transitions based on item type
+    // Note: Won and Lost require additional information, so they're handled via dialog instead
+    const validTransitions: Record<string, string[]> = {
+      lead: ["prospect"],
+      prospect: ["proposal_sent"],
+      proposal_sent: [],
+      won: [],
+      lost: [],
+    };
+
+    const stageNames: Record<string, string> = {
+      lead: "Leads",
+      prospect: "Prospects", 
+      proposal_sent: "Proposal Sent",
+      won: "Won",
+      lost: "Lost",
+    };
+
+    // Check if trying to move to won/lost - these require dialogs
+    if (toStage === "won" || toStage === "lost") {
+      toast({
+        title: "Use the dialog",
+        description: `To mark as ${stageNames[toStage]}, click on the card and use the action buttons in the dialog.`,
+      });
+      return;
+    }
+
+    if (!validTransitions[fromStage]?.includes(toStage)) {
+      toast({
+        title: "Invalid move",
+        description: `Cannot move from ${stageNames[fromStage]} to ${stageNames[toStage]}. Items can only move forward in the pipeline.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Execute the move
+    moveItemMutation.mutate({
+      itemId: draggableId,
+      itemType: item.type,
+      fromStage,
+      toStage,
+    });
+  };
 
   const stats = pipelineData?.stats || {
     leads: 0,
@@ -372,53 +535,55 @@ export default function Pipeline() {
           </div>
         </CardHeader>
         <CardContent className="flex-1 overflow-x-auto pb-4">
-          <div className="flex gap-4 h-full min-w-max">
-            {stageConfig.map((stage) => {
-              let items: PipelineItem[] = [];
-              let count = 0;
-              
-              switch (stage.key) {
-                case "lead":
-                  items = filterItems(pipelineData?.leads);
-                  count = stats.leads;
-                  break;
-                case "prospect":
-                  items = filterItems(pipelineData?.prospects);
-                  count = stats.prospects;
-                  break;
-                case "proposal_sent":
-                  items = filterItems(pipelineData?.proposalSent);
-                  count = stats.proposalSent;
-                  break;
-                case "won":
-                  items = filterItems(pipelineData?.won);
-                  count = stats.won;
-                  break;
-                case "lost":
-                  items = filterItems(pipelineData?.lost);
-                  count = stats.lost;
-                  break;
-              }
+          <DragDropContext onDragEnd={handleDragEnd}>
+            <div className="flex gap-4 h-full min-w-max">
+              {stageConfig.map((stage) => {
+                let items: PipelineItem[] = [];
+                let count = 0;
+                
+                switch (stage.key) {
+                  case "lead":
+                    items = filterItems(pipelineData?.leads);
+                    count = stats.leads;
+                    break;
+                  case "prospect":
+                    items = filterItems(pipelineData?.prospects);
+                    count = stats.prospects;
+                    break;
+                  case "proposal_sent":
+                    items = filterItems(pipelineData?.proposalSent);
+                    count = stats.proposalSent;
+                    break;
+                  case "won":
+                    items = filterItems(pipelineData?.won);
+                    count = stats.won;
+                    break;
+                  case "lost":
+                    items = filterItems(pipelineData?.lost);
+                    count = stats.lost;
+                    break;
+                }
 
-              return (
-                <PipelineColumn
-                  key={stage.key}
-                  stage={stage}
-                  items={items}
-                  count={count}
-                  isLoading={isLoading}
-                  onAddClick={() => {
-                    if (stage.key === "lead") {
-                      setContactDialogOpen(true);
-                    } else if (stage.key === "prospect") {
-                      setProspectDialogOpen(true);
-                    }
-                  }}
-                  onItemClick={handleItemClick}
-                />
-              );
-            })}
-          </div>
+                return (
+                  <PipelineColumn
+                    key={stage.key}
+                    stage={stage}
+                    items={items}
+                    count={count}
+                    isLoading={isLoading}
+                    onAddClick={() => {
+                      if (stage.key === "lead") {
+                        setContactDialogOpen(true);
+                      } else if (stage.key === "prospect") {
+                        setProspectDialogOpen(true);
+                      }
+                    }}
+                    onItemClick={handleItemClick}
+                  />
+                );
+              })}
+            </div>
+          </DragDropContext>
         </CardContent>
       </Card>
 
