@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Sheet,
@@ -7,6 +8,7 @@ import {
 } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
@@ -21,8 +23,10 @@ import {
   DollarSign,
   FileText,
   CheckCircle,
+  Plus,
 } from "lucide-react";
 import { format } from "date-fns";
+import { ActivityDialog } from "./activity-dialog";
 import type { Contact, Activity, Prospect, Deal, LeadSource, User as UserType } from "@shared/schema";
 
 interface ContactProfileSheetProps {
@@ -52,6 +56,8 @@ export function ContactProfileSheet({
   onOpenChange,
   contactId,
 }: ContactProfileSheetProps) {
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  
   const { data, isLoading } = useQuery<ContactProfileData>({
     queryKey: ["/api/contacts", contactId, "profile"],
     queryFn: async () => {
@@ -248,10 +254,19 @@ export function ContactProfileSheet({
               )}
 
               <Card>
-                <CardHeader className="pb-3">
+                <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                   <CardTitle className="text-sm font-medium">
                     Activities ({data.activities.length})
                   </CardTitle>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActivityDialogOpen(true)}
+                    data-testid="button-add-activity-profile"
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add
+                  </Button>
                 </CardHeader>
                 <CardContent>
                   {data.activities.length === 0 ? (
@@ -322,6 +337,12 @@ export function ContactProfileSheet({
           </div>
         )}
       </SheetContent>
+      
+      <ActivityDialog
+        open={activityDialogOpen}
+        onOpenChange={setActivityDialogOpen}
+        preselectedContactId={contactId}
+      />
     </Sheet>
   );
 }

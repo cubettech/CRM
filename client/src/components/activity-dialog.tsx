@@ -98,9 +98,13 @@ export function ActivityDialog({
         contactId: data.contactId || null,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       toast({ title: "Activity created" });
       queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
+      // Also invalidate the contact profile if an activity was created for a contact
+      if (variables.contactId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/contacts", variables.contactId, "profile"] });
+      }
       form.reset();
       onOpenChange(false);
     },
