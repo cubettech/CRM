@@ -30,10 +30,12 @@ import {
   Mail,
   Phone,
   Building2,
+  Calendar,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import type { Contact } from "@shared/schema";
 import { ContactDialog } from "@/components/contact-dialog";
+import { ActivityDialog } from "@/components/activity-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -41,6 +43,8 @@ export default function Contacts() {
   const [searchQuery, setSearchQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [activityContactId, setActivityContactId] = useState<string | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -89,6 +93,11 @@ export default function Contacts() {
   const handleAdd = () => {
     setSelectedContact(null);
     setDialogOpen(true);
+  };
+
+  const handleAddActivity = (contactId: string) => {
+    setActivityContactId(contactId);
+    setActivityDialogOpen(true);
   };
 
   return (
@@ -217,6 +226,10 @@ export default function Contacts() {
                             <Edit className="w-4 h-4 mr-2" />
                             Edit
                           </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleAddActivity(contact.id)}>
+                            <Calendar className="w-4 h-4 mr-2" />
+                            Add Activity
+                          </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"
                             onClick={() => deleteMutation.mutate(contact.id)}
@@ -239,6 +252,12 @@ export default function Contacts() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         contact={selectedContact}
+      />
+
+      <ActivityDialog
+        open={activityDialogOpen}
+        onOpenChange={setActivityDialogOpen}
+        preselectedContactId={activityContactId}
       />
     </div>
   );

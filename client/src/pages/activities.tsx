@@ -1,8 +1,5 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import {
   Table,
   TableBody,
@@ -14,17 +11,9 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -32,14 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
 import {
   Search,
   Plus,
@@ -51,20 +32,11 @@ import {
   CheckCircle,
   AlertCircle,
 } from "lucide-react";
-import { format, formatDistanceToNow, isPast } from "date-fns";
-import type { Activity } from "@shared/schema";
+import { format, isPast } from "date-fns";
+import type { Activity, Contact } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-
-const activityFormSchema = z.object({
-  type: z.enum(["call", "email", "meeting", "note"]),
-  subject: z.string().min(1, "Subject is required"),
-  description: z.string().optional(),
-  dueDate: z.string().optional(),
-  isNextAction: z.boolean().default(false),
-});
-
-type ActivityFormValues = z.infer<typeof activityFormSchema>;
+import { ActivityDialog } from "@/components/activity-dialog";
 
 const activityIcons = {
   call: Phone,
@@ -91,34 +63,8 @@ export default function Activities() {
     queryKey: ["/api/activities"],
   });
 
-  const form = useForm<ActivityFormValues>({
-    resolver: zodResolver(activityFormSchema),
-    defaultValues: {
-      type: "call",
-      subject: "",
-      description: "",
-      dueDate: "",
-      isNextAction: false,
-    },
-  });
-
-  const createMutation = useMutation({
-    mutationFn: async (data: ActivityFormValues) => {
-      return apiRequest("POST", "/api/activities", data);
-    },
-    onSuccess: () => {
-      toast({ title: "Activity created" });
-      queryClient.invalidateQueries({ queryKey: ["/api/activities"] });
-      form.reset();
-      setDialogOpen(false);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Failed to create activity",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
+  const { data: contacts = [] } = useQuery<Contact[]>({
+    queryKey: ["/api/contacts"],
   });
 
   const completeMutation = useMutation({
@@ -269,6 +215,7 @@ export default function Activities() {
                   <TableHead className="w-10"></TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead>Subject</TableHead>
+                  <TableHead>Contact</TableHead>
                   <TableHead>Due Date</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
@@ -280,6 +227,9 @@ export default function Activities() {
                     !activity.completedAt &&
                     activity.dueDate &&
                     isPast(new Date(activity.dueDate));
+                  const contact = activity.contactId
+                    ? contacts.find((c) => c.id === activity.contactId)
+                    : null;
 
                   return (
                     <TableRow
@@ -321,6 +271,15 @@ export default function Activities() {
                         </div>
                       </TableCell>
                       <TableCell>
+                        {contact ? (
+                          <span className="text-sm">
+                            {contact.firstName} {contact.lastName}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
                         {activity.dueDate ? (
                           <div
                             className={`flex items-center gap-1 text-sm ${
@@ -354,103 +313,10 @@ export default function Activities() {
         </CardContent>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Add Activity</DialogTitle>
-          </DialogHeader>
-
-          <Form {...form}>
-            <form
-              onSubmit={form.handleSubmit((data) => createMutation.mutate(data))}
-              className="space-y-4"
-            >
-              <FormField
-                control={form.control}
-                name="type"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger data-testid="select-activity-type">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="call">Call</SelectItem>
-                        <SelectItem value="email">Email</SelectItem>
-                        <SelectItem value="meeting">Meeting</SelectItem>
-                        <SelectItem value="note">Note</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="subject"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Subject</FormLabel>
-                    <FormControl>
-                      <Input {...field} data-testid="input-activity-subject" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="description"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Description</FormLabel>
-                    <FormControl>
-                      <Textarea rows={3} {...field} data-testid="textarea-activity-description" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="dueDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Due Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} data-testid="input-activity-due-date" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setDialogOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  data-testid="button-save-activity"
-                >
-                  {createMutation.isPending ? "Saving..." : "Create"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <ActivityDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+      />
     </div>
   );
 }
