@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +38,7 @@ import type { Contact } from "@shared/schema";
 import { ContactDialog } from "@/components/contact-dialog";
 import { ActivityDialog } from "@/components/activity-dialog";
 import { ContactProfileSheet } from "@/components/contact-profile-sheet";
+import { MarkAsLeadDialog } from "@/components/mark-as-lead-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -48,6 +50,8 @@ export default function Contacts() {
   const [activityContactId, setActivityContactId] = useState<string | null>(null);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [profileContactId, setProfileContactId] = useState<string | null>(null);
+  const [markAsLeadDialogOpen, setMarkAsLeadDialogOpen] = useState(false);
+  const [leadContact, setLeadContact] = useState<Contact | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -72,6 +76,39 @@ export default function Contacts() {
       });
     },
   });
+
+  const removeLeadMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return apiRequest("PATCH", `/api/contacts/${id}`, {
+        isLead: false,
+        leadSourceId: null,
+        leadOwnerId: null,
+        leadStatus: null,
+        pipelineStage: null,
+      });
+    },
+    onSuccess: () => {
+      toast({ title: "Lead status removed" });
+      queryClient.invalidateQueries({ queryKey: ["/api/contacts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/pipeline"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to update contact",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleLeadToggle = (contact: Contact, checked: boolean) => {
+    if (checked) {
+      setLeadContact(contact);
+      setMarkAsLeadDialogOpen(true);
+    } else {
+      removeLeadMutation.mutate(contact.id);
+    }
+  };
 
   const filteredContacts = contacts.filter((contact) => {
     if (!searchQuery) return true;
@@ -162,6 +199,7 @@ export default function Contacts() {
                 <TableRow>
                   <TableHead>Contact</TableHead>
                   <TableHead>Company</TableHead>
+                  <TableHead>Lead</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead className="w-10"></TableHead>
@@ -210,6 +248,14 @@ export default function Contacts() {
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}
+                    </TableCell>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Switch
+                        checked={contact.isLead}
+                        onCheckedChange={(checked) => handleLeadToggle(contact, checked)}
+                        disabled={removeLeadMutation.isPending || markAsLeadDialogOpen}
+                        data-testid={`toggle-lead-${contact.id}`}
+                      />
                     </TableCell>
                     <TableCell>
                       {contact.isLead ? (
@@ -277,6 +323,12 @@ export default function Contacts() {
         open={profileSheetOpen}
         onOpenChange={setProfileSheetOpen}
         contactId={profileContactId}
+      />
+
+      <MarkAsLeadDialog
+        open={markAsLeadDialogOpen}
+        onOpenChange={setMarkAsLeadDialogOpen}
+        contact={leadContact}
       />
     </div>
   );

@@ -53,6 +53,7 @@ client/src/
 │   ├── app-sidebar.tsx
 │   ├── contact-dialog.tsx
 │   ├── lead-action-dialog.tsx
+│   ├── mark-as-lead-dialog.tsx
 │   └── prospect-action-dialog.tsx
 ├── pages/           # Page components
 │   ├── pipeline.tsx     # Main dashboard
@@ -64,7 +65,8 @@ client/src/
 │   ├── reports.tsx      # Analytics
 │   ├── settings.tsx     # Admin configuration
 │   ├── audit-log.tsx    # Audit log viewer
-│   └── admin-users.tsx  # User management (admin only)
+│   ├── admin-users.tsx  # User management (admin only)
+│   └── admin-roles.tsx  # Role management (admin only)
 ├── hooks/           # Custom React hooks
 │   └── use-current-user.ts  # Current user context with role helpers
 └── lib/             # Utility functions
@@ -165,5 +167,15 @@ shared/
 - **January 2026**: Frontend role guards redirect unauthorized users
 - **January 2026**: Monthly Trend report calculates real data from contacts, prospects, and deals
 - **January 2026**: Prospect dialog shows read-only state for won/lost prospects
+- **January 2026**: Dynamic User Roles Management
+  - Added roleDefinitions table for dynamic role management
+  - Admin page for creating/editing/deleting custom roles
+  - System roles (admin, manager, sales_rep) cannot be modified
+  - User role column changed from enum to varchar for flexibility
+- **January 2026**: Lead Toggle in Contacts List
+  - Added toggle button column to contacts table for quick lead conversion
+  - Toggle ON opens "Mark as Lead" dialog with lead source and owner selection
+  - Toggle OFF removes lead status from contact
+  - New GET /api/users endpoint for all authenticated users to fetch lead owners
 - Initial MVP implementation with full pipeline functionality
 - Seeded default lead sources and loss reasons

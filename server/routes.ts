@@ -981,6 +981,22 @@ export async function registerRoutes(
     }
   });
 
+  // Users API - Get active users for lead assignment (accessible to all authenticated users)
+  app.get("/api/users", isAuthenticated, async (req, res) => {
+    try {
+      const activeUsers = await db.select({
+        id: users.id,
+        firstName: users.firstName,
+        lastName: users.lastName,
+        email: users.email,
+        isActive: users.isActive,
+      }).from(users).where(eq(users.isActive, true));
+      res.json(activeUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
   // Admin API - User Management
   app.get("/api/admin/users", isAuthenticated, requireRole("admin"), async (req, res) => {
     try {
