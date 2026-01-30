@@ -147,6 +147,23 @@ export default function AdminUsers() {
     },
   });
 
+  const updateRoleMutation = useMutation({
+    mutationFn: async (data: { id: string; role: string }) => {
+      return apiRequest("PATCH", `/api/admin/users/${data.id}`, { role: data.role });
+    },
+    onSuccess: () => {
+      toast({ title: "Role updated successfully" });
+      queryClientHook.invalidateQueries({ queryKey: ["/api/admin/users"] });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Failed to update role",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const filteredUsers = users.filter((user) => {
     if (!searchQuery) return true;
     const fullName = `${user.firstName || ""} ${user.lastName || ""}`.toLowerCase();
@@ -365,7 +382,44 @@ export default function AdminUsers() {
                     <TableCell className="text-muted-foreground">
                       {user.email}
                     </TableCell>
-                    <TableCell>{getRoleBadge(user.role)}</TableCell>
+                    <TableCell>
+                      <Select
+                        value={user.role}
+                        onValueChange={(newRole) => {
+                          updateRoleMutation.mutate({
+                            id: user.id,
+                            role: newRole,
+                          });
+                        }}
+                      >
+                        <SelectTrigger 
+                          className="w-[140px] h-8"
+                          data-testid={`select-role-${user.id}`}
+                        >
+                          <SelectValue>{getRoleBadge(user.role)}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="admin">
+                            <div className="flex items-center gap-2">
+                              <Shield className="w-3 h-3 text-red-500" />
+                              Admin
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="manager">
+                            <div className="flex items-center gap-2">
+                              <UserCog className="w-3 h-3 text-purple-500" />
+                              Manager
+                            </div>
+                          </SelectItem>
+                          <SelectItem value="sales_rep">
+                            <div className="flex items-center gap-2">
+                              <Users className="w-3 h-3 text-gray-500" />
+                              Sales Rep
+                            </div>
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
                     <TableCell>
                       {user.isActive ? (
                         <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
